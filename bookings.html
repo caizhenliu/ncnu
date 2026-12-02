@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>空間/物品預約借用 - 管院空間與排課系統</title>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <style>
+        :root {
+            --bg-cream: #FFF8E1;
+            --accent-pink: #F8BBD0;
+            --accent-pink-dark: #EC407A;
+            --text-dark: #4A3B32;
+            --text-soft: #8D6E63;
+            --card-bg: #FFFFFF;
+            --border-soft: #F3E5AB;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-cream);
+            color: var(--text-dark);
+            margin: 0;
+        }
+
+        header {
+            background-color: var(--accent-pink);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+
+        header h1 { margin: 0; font-size: 1.35rem; }
+
+        .nav-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .nav-link {
+            padding: 7px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            background: rgba(255,255,255,0.65);
+            color: var(--text-dark);
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        .nav-link:hover { background: #FFF; }
+        .nav-link.active {
+            background: #ffe5ec;
+            border: 2px solid #d63384;
+        }
+
+        .user-bar { display: flex; align-items: center; gap: 10px; }
+        .badge {
+            background: #FFF;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--accent-pink-dark);
+        }
+
+        .auth-wrapper {
+            max-width: 420px;
+            margin: 60px auto;
+            padding: 0 20px;
+        }
+
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 18px;
+            border-bottom: 2px solid #F3E5AB;
+        }
+
+        .auth-tab {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #8D6E63;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            user-select: none;
+        }
+
+        .auth-tab.active {
+            color: var(--accent-pink-dark);
+            border-bottom-color: var(--accent-pink-dark);
+        }
+
+        /* 預設兩欄版面（給學生/老師使用） */
+        .container {
+            max-width: 1320px;
+            margin: 24px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 370px 1fr;
+            gap: 24px;
+        }
+
+        /* 管理員模式：隱藏左側表單後，自動切換為單欄寬版 */
+        .container.admin-mode {
+            grid-template-columns: 1fr;
+            max-width: 1180px;
+        }
+
+        @media (max-width: 980px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(74, 59, 50, 0.06);
+            border: 1px solid var(--border-soft);
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin: 0 0 16px;
+            font-size: 1.15rem;
+            border-bottom: 2px solid var(--accent-pink);
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 0.9rem; font-weight: bold; margin-bottom: 4px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid #DDD;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .items-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: #FFFDF8;
+            border: 1px solid #EEE;
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .item-check {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            user-select: none;
+        }
+        .item-check input { width: auto; margin: 0; }
+
+        button {
+            background-color: var(--accent-pink-dark);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.92rem;
+            font-family: inherit;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.88; }
+        button.btn-secondary { background-color: var(--text-soft); }
+        button.btn-approve { background-color: #43A047; padding: 6px 12px; font-size: 0.82rem; }
+        button.btn-reject { background-color: #E53935; padding: 6px 12px; font-size: 0.82rem; }
+        button.btn-pickup { background-color: #1E88E5; padding: 6px 12px; font-size: 0.82rem; }
+        button.btn-return { background-color: #00897B; padding: 6px 12px; font-size: 0.82rem; }
+
+        .legend { display: flex; gap: 12px; font-size: 0.82rem; flex-wrap: wrap; }
+        .legend-dot {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border-radius: 3px;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        .record-list { display: flex; flex-direction: column; gap: 12px; }
+        .record-card {
+            border: 1px solid #EEE;
+            border-left: 5px solid var(--accent-pink-dark);
+            border-radius: 12px;
+            padding: 14px;
+            background: #FFFDF9;
+        }
+        .record-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .record-title { font-weight: bold; font-size: 1.02rem; }
+        .record-meta { font-size: 0.88rem; color: #5D4037; line-height: 1.6; }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: bold;
+        }
+        .tag-pending { background: #FFF3E0; color: #E65100; }
+        .tag-approved { background: #E8F5E9; color: #2E7D32; }
+        .tag-rejected { background: #FFEBEE; color: #C62828; }
+        .tag-picked { background: #E3F2FD; color: #1565C0; }
+        .tag-returned { background: #E0F2F1; color: #00695C; }
+
+        .admin-box {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #E0D6CC;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .admin-box input {
+            flex: 1;
+            min-width: 180px;
+            padding: 6px 10px;
+            border: 1px solid #CCC;
+            border-radius: 6px;
+            font-size: 0.88rem;
+        }
+
+        .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .filter-tab {
+            padding: 5px 12px;
+            border-radius: 16px;
+            border: 1px solid var(--accent-pink);
+            background: #FFF;
+            color: var(--text-soft);
+            font-size: 0.82rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .filter-tab.active {
+            background: var(--accent-pink-dark);
+            color: #FFF;
+            border-color: var(--accent-pink-dark);
+        }
+
+        #calendar { background: #FFF; padding: 8px; border-radius: 10px; }
+        .fc .fc-timegrid-slot { height: 42px; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="nav-group">
+        <a class="nav-link" href="/rooms">管院空間查詢</a>
+        <a class="nav-link active" href="/bookings">空間/物品預約借用</a>
+        <a class="nav-link" href="/">學期課程排課</a>
+    </div>
+    <h1>管院空間與物品預約借用系統</h1>
+    <div class="user-bar hidden" id="userBar">
+        <span id="userDisplay"></span>
+        <span id="roleBadge" class="badge"></span>
+        <button class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;" onclick="logout()">登出</button>
+    </div>
+</header>
+
+<div class="auth-wrapper" id="authSection">
+    <div class="card">
+        <div class="auth-tabs">
+            <div class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">帳號登入</div>
+            <div class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">申請註冊</div>
+        </div>
+
+        <!-- 登入表單 -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>帳號 (Username)</label>
+                <input type="text" id="loginUsername" placeholder="學號或教師/管理員帳號" required>
+            </div>
+            <div class="form-group">
+                <label>密碼</label>
+                <input type="password" id="loginPassword" placeholder="請輸入密碼" required>
+            </div>
+            <button type="submit" style="width:100%;">登入系統</button>
+        </form>
+
+        <!-- 註冊表單 -->
+        <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+            <div class="form-group">
+                <label>申請帳號 (Username)</label>
+                <input type="text" id="regUsername" placeholder="例如：s113213001 或 prof_chen" required>
+            </div>
+            <div class="form-group">
+                <label>設定密碼</label>
+                <input type="password" id="regPassword" placeholder="請設定密碼" required>
+            </div>
+            <div class="form-group">
+                <label>真實姓名</label>
+                <input type="text" id="regFullName" placeholder="例如：王小明" required>
+            </div>
+            <div class="form-group">
+                <label>電子信箱 (Email)</label>
+                <input type="email" id="regEmail" placeholder="example@ncnu.edu.tw" required>
+            </div>
+            <div class="form-group">
+                <label>申請身分</label>
+                <select id="regRole">
+                    <option value="student">學生 (student)</option>
+                    <option value="teacher">授課老師 (teacher)</option>
+                </select>
+            </div>
+            <button type="submit" style="width:100%;">送出註冊申請（需待管理員審核）</button>
+        </form>
+    </div>
+</div>
+
+<div class="container hidden" id="mainSection">
+    <!-- 左側預約申請表單（管理員登入時自動隱藏） -->
+    <div id="bookingFormColumn">
+        <div class="card">
+            <h2>📝 預約登記借用教室與物品</h2>
+            <form id="bookingForm" onsubmit="submitBooking(event)">
+                <div class="form-group">
+                    <label for="bRoomId">空間 / 教室編號</label>
+                    <select id="bRoomId" required onchange="onFormRoomChange()"></select>
+                </div>
+
+                <div class="form-group">
+                    <label for="bDate">借用日期</label>
+                    <input type="date" id="bDate" required onchange="onFormDateChange()">
+                </div>
+
+                <div class="row-2">
+                    <div class="form-group">
+                        <label for="bStart">開始時間</label>
+                        <select id="bStart" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="bEnd">結束時間</label>
+                        <select id="bEnd" required></select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>借用物品（可複選）</label>
+                    <div class="items-grid" id="itemsCheckboxGroup"></div>
+                    <input type="text" id="customItem" placeholder="其他補充物品（選填，可用逗號分隔）" style="margin-top:8px;">
+                </div>
+
+                <div class="form-group">
+                    <label for="bPurpose">借用事由</label>
+                    <textarea id="bPurpose" rows="2" placeholder="例如：專題小組討論、系學會活動彩排" required></textarea>
+                </div>
+
+                <button type="submit" style="width:100%;">送出預約申請</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 右側：教室時間表格 + 借用紀錄與審核/領還管理 -->
+    <div>
+        <div class="card">
+            <h2>
+                <span>🗓️ 教室當週借用狀況</span>
+                <div class="legend">
+                    <span><i class="legend-dot" style="background:#78909C;"></i>固定排課</span>
+                    <span><i class="legend-dot" style="background:#EC407A;"></i>已核准借用</span>
+                    <span><i class="legend-dot" style="background:#FB8C00;"></i>待審核預約</span>
+                </div>
+            </h2>
+            <div class="row-2" style="margin-bottom:12px;">
+                <div class="form-group" style="margin:0;">
+                    <label for="calRoomSelect">檢視教室</label>
+                    <select id="calRoomSelect" onchange="syncRoomAndLoadWeek(this.value)"></select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label>快速切換週次</label>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(-7)">◀ 上一週</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="goTodayWeek()">本週</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週 ▶</button>
+                    </div>
+                </div>
+            </div>
+            <div id="calendar"></div>
+        </div>
+
+        <div class="card">
+            <h2>
+                <span id="recordsTitle">📋 借用紀錄</span>
+                <div class="filter-tabs" id="statusFilterTabs">
+                    <div class="filter-tab active" onclick="setRecordFilter('all', this)">全部</div>
+                    <div class="filter-tab" onclick="setRecordFilter('pending', this)">待審核</div>
+                    <div class="filter-tab" onclick="setRecordFilter('approved', this)">已通過</div>
+                    <div class="filter-tab" onclick="setRecordFilter('picked_up', this)">借出中</div>
+                    <div class="filter-tab" onclick="setRecordFilter('returned', this)">已歸還</div>
+                </div>
+            </h2>
+            <div class="record-list" id="recordList">
+                <div style="text-align:center;color:#888;padding:20px;">載入中…</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API = '/api';
+    let rooms = [];
+    let allRecords = [];
+    let currentFilter = 'all';
+    let calendar = null;
+    let currentWeekMonday = getMonday(new Date());
+
+    const TIME_SLOTS_START = [
+        '08:10', '09:10', '10:10', '11:10', '12:10',
+        '13:30', '14:30', '15:30', '16:30', '17:30',
+        '18:30', '19:30', '20:30', '21:30'
+    ];
+    const TIME_SLOTS_END = [
+        '09:00', '10:00', '11:00', '12:00', '13:00',
+        '14:20', '15:20', '16:20', '17:20', '18:20',
+        '19:20', '20:20', '21:20', '22:20'
+    ];
+
+    function getMonday(d) {
+        const date = new Date(d);
+        const day = date.getDay();
+        const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+        date.setDate(diff);
+        date.setHours(0, 0, 0, 0);
+        return date;
+    }
+
+    function formatDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function getUser() {
+        try { return JSON.parse(localStorage.getItem('se_user')); } catch { return null; }
+    }
+
+    async function api(path, options = {}) {
+        const token = localStorage.getItem('se_token');
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(API + path, { ...options, headers });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+            logout();
+            throw new Error(data.detail || '請重新登入');
+        }
+        if (!res.ok) throw new Error(data.detail || '操作失敗');
+        return data;
+    }
+
+    function switchAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('tabLogin').classList.toggle('active', isLogin);
+        document.getElementById('tabRegister').classList.toggle('active', !isLogin);
+        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+        document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+    }
+
+    async function handleRegister(e) {
+        e.preventDefault();
+        const payload = {
+            username: document.getElementById('regUsername').value.trim(),
+            password_hash: document.getElementById('regPassword').value,
+            full_name: document.getElementById('regFullName').value.trim(),
+            email: document.getElementById('regEmail').value.trim(),
+            role: document.getElementById('regRole').value
+        };
+        try {
+            const res = await fetch(`${API}/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                alert(data.detail || '註冊失敗');
+                return;
+            }
+            alert('註冊申請已送出！請先用管理員 (admin) 到「學期課程排課」頁面審核通過，即可登入使用。');
+            e.target.reset();
+            switchAuthTab('login');
+        } catch {
+            alert('無法連線至後端伺服器');
+        }
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        try {
+            const res = await fetch(`${API}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                alert(data.detail || '登入失敗');
+                return;
+            }
+            localStorage.setItem('se_user', JSON.stringify(data.user));
+            localStorage.setItem('se_token', data.token);
+            e.target.reset();
+            checkAuth();
+        } catch {
+            alert('無法連線至後端伺服器');
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('se_user');
+        localStorage.removeItem('se_token');
+        if (calendar) { calendar.destroy(); calendar = null; }
+        checkAuth();
+    }
+
+    function checkAuth() {
+        const user = getUser();
+        const token = localStorage.getItem('se_token');
+        const isLoggedIn = !!(user && token);
+
+        document.getElementById('authSection').classList.toggle('hidden', isLoggedIn);
+        document.getElementById('mainSection').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('userBar').classList.toggle('hidden', !isLoggedIn);
+
+        if (isLoggedIn) {
+            const isAdmin = user.role === 'admin';
+            const roleMap = { admin: '管理員', teacher: '授課老師', student: '學生' };
+            document.getElementById('userDisplay').textContent = `您好，${user.full_name}`;
+            document.getElementById('roleBadge').textContent = roleMap[user.role] || user.role;
+
+            document.getElementById('bookingFormColumn').classList.toggle('hidden', isAdmin);
+            document.getElementById('mainSection').classList.toggle('admin-mode', isAdmin);
+
+            document.getElementById('recordsTitle').textContent =
+                isAdmin ? '📋 申請審核與領用/歸還管理' : '📋 我的預約借用紀錄';
+            initApp();
+        }
+    }
+
+    async function initApp() {
+        document.getElementById('bStart').innerHTML = TIME_SLOTS_START.map(t => `<option value="${t}">${t}</option>`).join('');
+        document.getElementById('bEnd').innerHTML = TIME_SLOTS_END.map(t => `<option value="${t}">${t}</option>`).join('');
+        document.getElementById('bStart').value = '13:30';
+        document.getElementById('bEnd').value = '15:20';
+        document.getElementById('bDate').value = formatDate(new Date());
+
+        try {
+            const opt = await api('/bookings/options');
+            rooms = opt.rooms || [];
+            const roomOptionsHtml = rooms.map(r =>
+                `<option value="${r.room_id}">${escapeHtml(r.room_code)} - ${escapeHtml(r.room_name)}（${r.capacity}人）</option>`
+            ).join('');
+            document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
+            document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
+
+            document.getElementById('itemsCheckboxGroup').innerHTML = (opt.items || []).map(item => `
+                <label class="item-check">
+                    <input type="checkbox" name="borrowItem" value="${escapeHtml(item)}">
+                    <span>${escapeHtml(item)}</span>
+                </label>
+            `).join('');
+
+            await loadWeeklyCalendar();
+            await loadRecords();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    function onFormRoomChange() {
+        const val = document.getElementById('bRoomId').value;
+        document.getElementById('calRoomSelect').value = val;
+        loadWeeklyCalendar();
+    }
+
+    function syncRoomAndLoadWeek(val) {
+        document.getElementById('bRoomId').value = val;
+        loadWeeklyCalendar();
+    }
+
+    function onFormDateChange() {
+        const val = document.getElementById('bDate').value;
+        if (val) {
+            currentWeekMonday = getMonday(new Date(val));
+            loadWeeklyCalendar();
+        }
+    }
+
+    function shiftWeek(days) {
+        currentWeekMonday.setDate(currentWeekMonday.getDate() + days);
+        loadWeeklyCalendar();
+    }
+
+    function goTodayWeek() {
+        currentWeekMonday = getMonday(new Date());
+        loadWeeklyCalendar();
+    }
+
+    async function loadWeeklyCalendar() {
+        const roomId = document.getElementById('calRoomSelect').value;
+        if (!roomId) return;
+        const weekStr = formatDate(currentWeekMonday);
+
+        const data = await api(`/bookings/weekly?room_id=${roomId}&week_start=${weekStr}`);
+        const events = [];
+
+        (data.courses || []).forEach(c => {
+            const d = new Date(currentWeekMonday);
+            d.setDate(d.getDate() + (c.day_of_week - 1));
+            const dateStr = formatDate(d);
+            events.push({
+                title: `[固定課] ${c.course_name} (${c.teacher_name})`,
+                start: `${dateStr}T${c.start_time}`,
+                end: `${dateStr}T${c.end_time}`,
+                backgroundColor: '#78909C',
+                borderColor: 'transparent'
+            });
+        });
+
+        (data.bookings || []).forEach(b => {
+            const isApproved = b.review_status === 'approved';
+            const itemsTxt = (b.borrowed_items && b.borrowed_items.length) ? ` [${b.borrowed_items.join('、')}]` : '';
+            events.push({
+                title: `${isApproved ? '✔' : '⏳'} ${b.purpose} - ${b.borrower_name}${itemsTxt}`,
+                start: `${b.booking_date}T${b.start_time}`,
+                end: `${b.booking_date}T${b.end_time}`,
+                backgroundColor: isApproved ? '#EC407A' : '#FB8C00',
+                borderColor: 'transparent'
+            });
+        });
+
+        const calEl = document.getElementById('calendar');
+        if (!calendar) {
+            calendar = new FullCalendar.Calendar(calEl, {
+                initialView: 'timeGridWeek',
+                initialDate: weekStr,
+                firstDay: 1,
+                headerToolbar: { left: 'title', center: '', right: '' },
+                locale: 'zh-tw',
+                slotMinTime: '08:00:00',
+                slotMaxTime: '22:30:00',
+                allDaySlot: false,
+                height: 'auto',
+                eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                events
+            });
+            calendar.render();
+        } else {
+            calendar.gotoDate(weekStr);
+            calendar.removeAllEvents();
+            calendar.addEventSource(events);
+        }
+    }
+
+    async function submitBooking(e) {
+        e.preventDefault();
+        const checked = Array.from(document.querySelectorAll('input[name="borrowItem"]:checked')).map(el => el.value);
+        const customRaw = document.getElementById('customItem').value.trim();
+        if (customRaw) {
+            customRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean).forEach(item => {
+                if (!checked.includes(item)) checked.push(item);
+            });
+        }
+
+        const payload = {
+            room_id: Number(document.getElementById('bRoomId').value),
+            booking_date: document.getElementById('bDate').value,
+            start_time: document.getElementById('bStart').value + ':00',
+            end_time: document.getElementById('bEnd').value + ':00',
+            borrowed_items: checked,
+            purpose: document.getElementById('bPurpose').value.trim()
+        };
+
+        try {
+            const res = await api('/bookings', { method: 'POST', body: JSON.stringify(payload) });
+            alert(res.message);
+            document.getElementById('bPurpose').value = '';
+            document.getElementById('customItem').value = '';
+            document.querySelectorAll('input[name="borrowItem"]').forEach(cb => cb.checked = false);
+            await loadWeeklyCalendar();
+            await loadRecords();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function loadRecords() {
+        allRecords = await api('/bookings/records');
+        renderRecords();
+    }
+
+    function setRecordFilter(filter, el) {
+        currentFilter = filter;
+        document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        renderRecords();
+    }
+
+    function renderRecords() {
+        const user = getUser();
+        const isAdmin = user?.role === 'admin';
+        const filtered = allRecords.filter(r => {
+            if (currentFilter === 'all') return true;
+            if (currentFilter === 'pending') return r.review_status === 'pending';
+            if (currentFilter === 'approved') return r.review_status === 'approved';
+            if (currentFilter === 'picked_up') return r.pickup_status === 'picked_up';
+            if (currentFilter === 'returned') return r.pickup_status === 'returned';
+            return true;
+        });
+
+        const list = document.getElementById('recordList');
+        if (!filtered.length) {
+            list.innerHTML = '<div style="text-align:center;color:#888;padding:24px;">目前沒有符合條件的借用紀錄</div>';
+            return;
+        }
+
+        list.innerHTML = filtered.map(r => {
+            const reviewBadge = r.review_status === 'approved'
+                ? '<span class="tag tag-approved">✔ 已通過</span>'
+                : r.review_status === 'rejected'
+                ? '<span class="tag tag-rejected">✖ 已退件</span>'
+                : '<span class="tag tag-pending">⏳ 待審核</span>';
+
+            let pickupBadge = '';
+            if (r.review_status === 'approved') {
+                if (r.pickup_status === 'picked_up') {
+                    pickupBadge = `<span class="tag tag-picked">🔑 借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
+                } else if (r.pickup_status === 'returned') {
+                    pickupBadge = `<span class="tag tag-returned">✅ 已歸還（${escapeHtml(r.returned_at)}）</span>`;
+                } else {
+                    pickupBadge = '<span class="tag" style="background:#EEE;color:#555;">尚未領用鑰匙/物品</span>';
+                }
+            }
+
+            const itemsStr = (r.borrowed_items && r.borrowed_items.length)
+                ? r.borrowed_items.map(escapeHtml).join('、')
+                : '無額外借用物品（僅空間）';
+
+            let adminControls = '';
+            if (isAdmin) {
+                if (r.review_status === 'pending') {
+                    adminControls = `
+                        <div class="admin-box">
+                            <input type="text" id="comment_${r.booking_id}" placeholder="填寫審核意見（選填，如：請準時歸還鑰匙）">
+                            <button class="btn-approve" onclick="reviewBooking(${r.booking_id}, 'approved')">通過</button>
+                            <button class="btn-reject" onclick="reviewBooking(${r.booking_id}, 'rejected')">退件</button>
+                        </div>`;
+                } else if (r.review_status === 'approved' && r.pickup_status === 'not_picked') {
+                    adminControls = `
+                        <div class="admin-box">
+                            <span style="font-size:0.85rem;color:#555;">領用管理：</span>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up')">🔑 註記借出（領用鑰匙/物品）</button>
+                        </div>`;
+                } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
+                    adminControls = `
+                        <div class="admin-box">
+                            <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned')">✅ 確認註記歸還</button>
+                        </div>`;
+                }
+            }
+
+            return `
+                <div class="record-card">
+                    <div class="record-header">
+                        <div class="record-title">
+                            🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ 📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${reviewBadge}
+                            ${pickupBadge}
+                        </div>
+                    </div>
+                    <div class="record-meta">
+                        <div>👤 申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 📝 事由：${escapeHtml(r.purpose)}</div>
+                        <div>🎒 借用物品：<strong>${itemsStr}</strong></div>
+                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">💬 審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
+                    </div>
+                    ${adminControls}
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function reviewBooking(id, status) {
+        const commentEl = document.getElementById(`comment_${id}`);
+        const comment = commentEl ? commentEl.value.trim() : '';
+        try {
+            await api(`/bookings/${id}/review`, {
+                method: 'PUT',
+                body: JSON.stringify({ review_status: status, review_comment: comment })
+            });
+            await loadWeeklyCalendar();
+            await loadRecords();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function updatePickup(id, pickupStatus) {
+        try {
+            await api(`/bookings/${id}/pickup`, {
+                method: 'PUT',
+                body: JSON.stringify({ pickup_status: pickupStatus })
+            });
+            await loadRecords();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    checkAuth();
+</script>
+</body>
+</html>
