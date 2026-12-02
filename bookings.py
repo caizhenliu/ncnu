@@ -1,0 +1,344 @@
+from datetime import date, timedelta
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+from database import get_db_connection
+from sessions import get_session
+
+router = APIRouter(prefix="/api/bookings", tags=["Bookings 空間/物品預約借用模組"])
+
+DEFAULT_BORROW_ITEMS = ["鑰匙", "投影筆", "筆電", "無線麥克風", "延長線", "HDMI轉接頭"]
+
+
+class BookingCreate(BaseModel):
+    room_id: int
+    booking_date: date
+    start_time: str
+    end_time: str
+    borrowed_items: List[str] = Field(default_factory=list)
+    purpose: str = Field(..., min_length=1, max_length=255)
+
+
+class BookingReview(BaseModel):
+    review_status: str  # 'approved' 或 'rejected'
+    review_comment: Optional[str] = None
+
+
+class BookingPickupUpdate(BaseModel):
+    pickup_status: str  # 'picked_up' 或 'returned'
+
+
+def get_current_user(authorization: Optional[str] = Header(default=None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="請先登入才能使用預約借用功能")
+    user = get_session(authorization[7:])
+    if not user:
+        raise HTTPException(status_code=401, detail="登入工作階段已失效，請重新登入")
+    return user
+
+
+def require_admin(user: dict):
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="此操作僅限系統管理員執行")
+
+
+def check_time_conflict(cur, room_id: int, target_date: date, start_time: str, end_time: str, exclude_booking_id: Optional[int] = None):
+    # 1. 檢查是否與「已核准」的其他借用衝堂
+    params = [room_id, target_date, end_time, start_time]
+    exclude_sql = ""
+    if exclude_booking_id is not None:
+        exclude_sql = "AND booking_id <> %s"
+        params.append(exclude_booking_id)
+
+    cur.execute(
+        f"""
+        SELECT booking_id, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e
+        FROM bookings
+        WHERE room_id = %s
+          AND booking_date = %s
+          AND review_status = 'approved'
+          AND start_time < %s::time
+          AND end_time > %s::time
+          {exclude_sql}
+        """,
+        params,
+    )
+    conflict_booking = cur.fetchone()
+    if conflict_booking:
+        raise HTTPException(
+            status_code=409,
+            detail=f"時段衝突：該教室於 {target_date} {conflict_booking['s']}~{conflict_booking['e']} 已有核准借用！",
+        )
+
+    # 2. 檢查是否與「學期固定排課 (assigned)」衝堂（Python isoweekday: 1=週一 ~ 7=週日）
+    day_of_week = target_date.isoweekday()
+    cur.execute(
+        """
+        SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e
+        FROM courses
+        WHERE room_id = %s
+          AND day_of_week = %s
+          AND schedule_status = 'assigned'
+          AND start_time < %s::time
+          AND end_time > %s::time
+        """,
+        (room_id, day_of_week, end_time, start_time),
+    )
+    conflict_course = cur.fetchone()
+    if conflict_course:
+        raise HTTPException(
+            status_code=409,
+            detail=f"時段衝突：該教室該時段有固定課程「{conflict_course['course_name']}」({conflict_course['s']}~{conflict_course['e']})！",
+        )
+
+
+@router.get("/options")
+def get_booking_options(current_user: dict = Depends(get_current_user)):
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT room_id, room_code, room_name, floor, capacity
+                FROM rooms
+                WHERE is_active = TRUE
+                ORDER BY floor, room_code
+                """
+            )
+            rooms = cur.fetchall()
+    return {"rooms": rooms, "items": DEFAULT_BORROW_ITEMS}
+
+
+@router.get("/weekly")
+def get_weekly_schedule(
+    room_id: int,
+    week_start: date,
+    current_user: dict = Depends(get_current_user),
+):
+    week_end = week_start + timedelta(days=6)
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    b.booking_id,
+                    b.room_id,
+                    b.user_id,
+                    u.full_name AS borrower_name,
+                    b.booking_date,
+                    TO_CHAR(b.start_time, 'HH24:MI:SS') AS start_time,
+                    TO_CHAR(b.end_time, 'HH24:MI:SS') AS end_time,
+                    b.borrowed_items,
+                    b.purpose,
+                    b.review_status,
+                    b.pickup_status
+                FROM bookings b
+                JOIN users u ON b.user_id = u.user_id
+                WHERE b.room_id = %s
+                  AND b.booking_date BETWEEN %s AND %s
+                  AND b.review_status <> 'rejected'
+                ORDER BY b.booking_date, b.start_time
+                """,
+                (room_id, week_start, week_end),
+            )
+            bookings = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT
+                    c.course_id,
+                    c.course_name,
+                    u.full_name AS teacher_name,
+                    c.day_of_week,
+                    TO_CHAR(c.start_time, 'HH24:MI:SS') AS start_time,
+                    TO_CHAR(c.end_time, 'HH24:MI:SS') AS end_time,
+                    c.schedule_status
+                FROM courses c
+                JOIN users u ON c.teacher_id = u.user_id
+                WHERE c.room_id = %s
+                  AND c.schedule_status = 'assigned'
+                """,
+                (room_id,),
+            )
+            courses = cur.fetchall()
+
+    return {"bookings": bookings, "courses": courses}
+
+
+@router.get("/records")
+def get_booking_records(current_user: dict = Depends(get_current_user)):
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            base_sql = """
+                SELECT
+                    b.booking_id,
+                    b.room_id,
+                    r.room_code,
+                    r.room_name,
+                    b.user_id,
+                    u.full_name AS borrower_name,
+                    u.role AS borrower_role,
+                    b.booking_date,
+                    TO_CHAR(b.start_time, 'HH24:MI') AS start_time,
+                    TO_CHAR(b.end_time, 'HH24:MI') AS end_time,
+                    b.borrowed_items,
+                    b.purpose,
+                    b.review_status,
+                    b.review_comment,
+                    rev.full_name AS reviewer_name,
+                    b.pickup_status,
+                    TO_CHAR(b.picked_up_at, 'YYYY-MM-DD HH24:MI') AS picked_up_at,
+                    TO_CHAR(b.returned_at, 'YYYY-MM-DD HH24:MI') AS returned_at,
+                    TO_CHAR(b.created_at, 'YYYY-MM-DD HH24:MI') AS created_at
+                FROM bookings b
+                JOIN rooms r ON b.room_id = r.room_id
+                JOIN users u ON b.user_id = u.user_id
+                LEFT JOIN users rev ON b.reviewed_by = rev.user_id
+            """
+            if current_user["role"] == "admin":
+                cur.execute(f"{base_sql} ORDER BY b.booking_date DESC, b.start_time ASC, b.booking_id DESC")
+            else:
+                cur.execute(
+                    f"{base_sql} WHERE b.user_id = %s ORDER BY b.booking_date DESC, b.start_time ASC, b.booking_id DESC",
+                    (current_user["user_id"],),
+                )
+            return cur.fetchall()
+
+
+@router.post("", status_code=201)
+def create_booking(data: BookingCreate, current_user: dict = Depends(get_current_user)):
+    if data.start_time >= data.end_time:
+        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
+            room = cur.fetchone()
+            if not room or not room["is_active"]:
+                raise HTTPException(status_code=400, detail="該教室不存在或目前已停用")
+
+            check_time_conflict(cur, data.room_id, data.booking_date, data.start_time, data.end_time)
+
+            cur.execute(
+                """
+                INSERT INTO bookings (
+                    room_id, user_id, booking_date, start_time, end_time,
+                    borrowed_items, purpose, review_status, pickup_status
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', 'not_picked')
+                RETURNING booking_id
+                """,
+                (
+                    data.room_id,
+                    current_user["user_id"],
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                    data.borrowed_items or [],
+                    data.purpose.strip(),
+                ),
+            )
+            new_id = cur.fetchone()["booking_id"]
+            conn.commit()
+
+    return {"message": "預約申請已送出，請等待管理員審核", "booking_id": new_id}
+
+
+@router.put("/{booking_id}/review")
+def review_booking(
+    booking_id: int,
+    data: BookingReview,
+    current_user: dict = Depends(get_current_user),
+):
+    require_admin(current_user)
+    if data.review_status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="審核狀態僅限 approved 或 rejected")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT room_id, booking_date,
+                       TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
+                       TO_CHAR(end_time, 'HH24:MI:SS') AS end_time
+                FROM bookings
+                WHERE booking_id = %s
+                """,
+                (booking_id,),
+            )
+            target = cur.fetchone()
+            if not target:
+                raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
+
+            if data.review_status == "approved":
+                check_time_conflict(
+                    cur,
+                    target["room_id"],
+                    target["booking_date"],
+                    target["start_time"],
+                    target["end_time"],
+                    exclude_booking_id=booking_id,
+                )
+
+            cur.execute(
+                """
+                UPDATE bookings
+                SET review_status = %s,
+                    review_comment = %s,
+                    reviewed_by = %s
+                WHERE booking_id = %s
+                RETURNING booking_id
+                """,
+                (data.review_status, (data.review_comment or "").strip() or None, current_user["user_id"], booking_id),
+            )
+            conn.commit()
+
+    return {"message": "審核結果已更新", "booking_id": booking_id}
+
+
+@router.put("/{booking_id}/pickup")
+def update_pickup_status(
+    booking_id: int,
+    data: BookingPickupUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    require_admin(current_user)
+    if data.pickup_status not in ("picked_up", "returned"):
+        raise HTTPException(status_code=400, detail="領用狀態僅限 picked_up 或 returned")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT review_status, pickup_status FROM bookings WHERE booking_id = %s",
+                (booking_id,),
+            )
+            booking = cur.fetchone()
+            if not booking:
+                raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
+            if booking["review_status"] != "approved":
+                raise HTTPException(status_code=400, detail="只有「已通過審核」的預約才能進行領用或歸還登記")
+
+            if data.pickup_status == "picked_up":
+                if booking["pickup_status"] != "not_picked":
+                    raise HTTPException(status_code=400, detail="此預約已登記領用過了")
+                cur.execute(
+                    """
+                    UPDATE bookings
+                    SET pickup_status = 'picked_up', picked_up_at = CURRENT_TIMESTAMP
+                    WHERE booking_id = %s
+                    """,
+                    (booking_id,),
+                )
+            else:
+                if booking["pickup_status"] != "picked_up":
+                    raise HTTPException(status_code=400, detail="必須先登記「領用借出」後才能註記歸還")
+                cur.execute(
+                    """
+                    UPDATE bookings
+                    SET pickup_status = 'returned', returned_at = CURRENT_TIMESTAMP
+                    WHERE booking_id = %s
+                    """,
+                    (booking_id,),
+                )
+            conn.commit()
+
+    return {"message": "領用/歸還狀態已更新", "booking_id": booking_id}

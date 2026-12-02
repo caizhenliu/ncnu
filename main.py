@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 import router as auth
 import schedule
 import rooms
+import bookings
 
 app = FastAPI(title="1151 軟體工程學期專案 - 管院空間與排課系統")
 
@@ -19,6 +20,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(schedule.router)
 app.include_router(rooms.router)
+app.include_router(bookings.router)
 
 # 靜態檔案（360 全景照片等）
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -31,3 +33,8 @@ def serve_frontend():
 def serve_rooms_page():
     # 模組一：管院空間查詢（不須登入即可瀏覽）
     return FileResponse("rooms.html")
+
+@app.get("/bookings")
+def serve_bookings_page():
+    # 模組二：空間/物品預約借用（需登入）
+    return FileResponse("bookings.html")
