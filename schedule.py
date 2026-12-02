@@ -153,6 +153,45 @@ SCHEDULE_ROOM_CODES = {
     "M457",
 }
 
+COURSE_STATUSES = {"draft", "requested", "assigned"}
+ADMIN_COURSE_STATUSES = COURSE_STATUSES - {"draft"}
+
+def ensure_teacher_time_available(
+    cur,
+    teacher_id: int,
+    day_of_week: int,
+    start_time: str,
+    end_time: str,
+    exclude_course_id: Optional[int] = None
+):
+    cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (teacher_id, day_of_week))
+
+    query = """
+        SELECT course_name, start_time, end_time
+        FROM courses
+        WHERE teacher_id = %s
+          AND day_of_week = %s
+          AND start_time < CAST(%s AS TIME)
+          AND end_time > CAST(%s AS TIME)
+    """
+    values = [teacher_id, day_of_week, end_time, start_time]
+    if exclude_course_id is not None:
+        query += " AND course_id <> %s"
+        values.append(exclude_course_id)
+
+    cur.execute(query, values)
+    conflict = cur.fetchone()
+    if conflict:
+        conflict_start = str(conflict["start_time"])[:5]
+        conflict_end = str(conflict["end_time"])[:5]
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"授課老師已有課程「{conflict['course_name']}」排在 "
+                f"{conflict_start}–{conflict_end}，同一時段不可重複排課"
+            )
+        )
+
 class CourseCreate(BaseModel):
     course_name: str
     teacher_id: int
@@ -160,7 +199,7 @@ class CourseCreate(BaseModel):
     day_of_week: int
     start_time: str
     end_time: str
-    schedule_status: str = "requested"
+    schedule_status: str = "assigned"
 
 class CourseUpdate(BaseModel):
     course_name: Optional[str] = None
@@ -238,7 +277,10 @@ def get_all_courses(current_user: dict = Depends(get_current_schedule_user)):
                 FROM courses
             """
             if current_user["role"] == "admin":
-                cur.execute(f"{query} ORDER BY day_of_week ASC, start_time ASC")
+                cur.execute(
+                    f"{query} WHERE schedule_status <> 'draft' "
+                    "ORDER BY day_of_week ASC, start_time ASC"
+                )
             else:
                 cur.execute(
                     f"{query} WHERE teacher_id = %s ORDER BY day_of_week ASC, start_time ASC",
@@ -255,21 +297,83 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
         raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
     if current_user["role"] != "admin" and data.teacher_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="教師只能新增自己的課程")
+    if current_user["role"] == "admin" and data.schedule_status not in ADMIN_COURSE_STATUSES:
+        raise HTTPException(status_code=400, detail="管理員新增課程狀態不正確")
+
+    schedule_status = "draft" if current_user["role"] == "teacher" else data.schedule_status
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            ensure_teacher_time_available(
+                cur,
+                data.teacher_id,
+                data.day_of_week,
+                data.start_time,
+                data.end_time
+            )
             cur.execute(
                 """
                 INSERT INTO courses (course_name, teacher_id, room_id, day_of_week, start_time, end_time, schedule_status)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING course_id
                 """,
-                (data.course_name, data.teacher_id, data.room_id, data.day_of_week, data.start_time, data.end_time, data.schedule_status)
+                (data.course_name, data.teacher_id, data.room_id, data.day_of_week, data.start_time, data.end_time, schedule_status)
             )
             new_id = cur.fetchone()["course_id"]
             conn.commit()
 
     return {"message": "排課新增成功", "course_id": new_id}
+
+@router.post("/courses/{course_id}/submit")
+def submit_course_application(
+    course_id: int,
+    current_user: dict = Depends(get_current_schedule_user)
+):
+    if current_user["role"] != "teacher":
+        raise HTTPException(status_code=403, detail="只有教師可以送出排課申請")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT teacher_id, day_of_week, start_time, end_time, schedule_status
+                FROM courses
+                WHERE course_id = %s
+                FOR UPDATE
+                """,
+                (course_id,)
+            )
+            course = cur.fetchone()
+            if not course:
+                raise HTTPException(status_code=404, detail="找不到該筆課程資料")
+            if course["teacher_id"] != current_user["user_id"]:
+                raise HTTPException(status_code=403, detail="教師只能送出自己的課程申請")
+            if course["schedule_status"] != "draft":
+                raise HTTPException(status_code=400, detail="只有預覽中的課程可以送出申請")
+            ensure_teacher_time_available(
+                cur,
+                course["teacher_id"],
+                course["day_of_week"],
+                course["start_time"],
+                course["end_time"],
+                exclude_course_id=course_id
+            )
+
+            cur.execute(
+                """
+                UPDATE courses
+                SET schedule_status = 'requested'
+                WHERE course_id = %s
+                RETURNING course_id
+                """,
+                (course_id,)
+            )
+            submitted = cur.fetchone()
+            conn.commit()
+
+    if not submitted:
+        raise HTTPException(status_code=404, detail="找不到該筆課程資料")
+    return {"message": "排課申請已送出", "course_id": course_id}
 
 # 修改排課（支援表單完整修改，也支援管理員滑鼠 Drag & Drop 僅傳送 day_of_week, start_time, end_time）
 @router.put("/courses/{course_id}")
@@ -284,15 +388,54 @@ def update_course(
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT teacher_id FROM courses WHERE course_id = %s", (course_id,))
+            cur.execute(
+                """
+                SELECT teacher_id, day_of_week, start_time, end_time, schedule_status
+                FROM courses
+                WHERE course_id = %s
+                """,
+                (course_id,)
+            )
             course = cur.fetchone()
             if not course:
                 raise HTTPException(status_code=404, detail="找不到該筆課程資料")
             if current_user["role"] != "admin":
                 if course["teacher_id"] != current_user["user_id"]:
                     raise HTTPException(status_code=403, detail="教師只能修改自己的課程")
+                if course["schedule_status"] == "assigned":
+                    raise HTTPException(status_code=403, detail="已由管理員指派的課程不可由教師修改")
                 if fields.get("teacher_id", current_user["user_id"]) != current_user["user_id"]:
                     raise HTTPException(status_code=403, detail="教師不能更改課程的授課老師")
+                if "schedule_status" in fields:
+                    raise HTTPException(status_code=403, detail="教師不可直接變更排課狀態")
+            elif "schedule_status" in fields and fields["schedule_status"] not in ADMIN_COURSE_STATUSES:
+                raise HTTPException(status_code=400, detail="管理員排課狀態不正確")
+
+            teacher_id = fields.get("teacher_id", course["teacher_id"])
+            day_of_week = fields.get("day_of_week", course["day_of_week"])
+            start_time = fields.get("start_time", str(course["start_time"]))
+            end_time = fields.get("end_time", str(course["end_time"]))
+            if not isinstance(day_of_week, int) or not 1 <= day_of_week <= 7:
+                raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
+            if not isinstance(start_time, str) or not isinstance(end_time, str) or start_time >= end_time:
+                raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+
+            schedule_changed = (
+                teacher_id != course["teacher_id"]
+                or day_of_week != course["day_of_week"]
+                or start_time != str(course["start_time"])
+                or end_time != str(course["end_time"])
+                or "schedule_status" in fields
+            )
+            if schedule_changed:
+                ensure_teacher_time_available(
+                    cur,
+                    teacher_id,
+                    day_of_week,
+                    start_time,
+                    end_time,
+                    exclude_course_id=course_id
+                )
 
             set_clauses = [f"{col} = %s" for col in fields.keys()]
             values = list(fields.values()) + [course_id]
@@ -318,12 +461,17 @@ def update_course(
 def delete_course(course_id: int, current_user: dict = Depends(get_current_schedule_user)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT teacher_id FROM courses WHERE course_id = %s", (course_id,))
+            cur.execute(
+                "SELECT teacher_id, schedule_status FROM courses WHERE course_id = %s",
+                (course_id,)
+            )
             course = cur.fetchone()
             if not course:
                 raise HTTPException(status_code=404, detail="找不到該筆課程資料")
             if current_user["role"] != "admin" and course["teacher_id"] != current_user["user_id"]:
                 raise HTTPException(status_code=403, detail="教師只能刪除自己的課程")
+            if current_user["role"] != "admin" and course["schedule_status"] == "assigned":
+                raise HTTPException(status_code=403, detail="已由管理員指派的課程不可由教師刪除")
 
             cur.execute("DELETE FROM courses WHERE course_id = %s RETURNING course_id", (course_id,))
             deleted = cur.fetchone()

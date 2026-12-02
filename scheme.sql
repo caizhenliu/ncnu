@@ -66,7 +66,7 @@ CREATE TABLE courses (
     start_time TIME NOT NULL,                      -- 上課開始時間 (如 '09:10:00')
     end_time TIME NOT NULL,                        -- 上課結束時間 (如 '12:00:00')
     CHECK (end_time > start_time),
-    schedule_status VARCHAR(20) NOT NULL DEFAULT 'requested', -- 'requested'(老師志願登記), 'assigned'(管理員已指派確認)
+    schedule_status VARCHAR(20) NOT NULL DEFAULT 'requested', -- 'draft'(教師預覽), 'requested'(教師已申請), 'assigned'(管理員已指派)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -77,8 +77,6 @@ CREATE TABLE courses (
 -- 預設帳號（密碼皆先設為 '123456' 方便前期測試）
 INSERT INTO users (username, password_hash, full_name, email, role, account_status) VALUES
 ('admin', '123456', '管院系統管理員', 'admin@ncnu.edu.tw', 'admin', 'approved'),
-('prof_wang', '123456', '王大明教授', 'wang@ncnu.edu.tw', 'teacher', 'approved'),
-('prof_lin', '123456', '林美玲教授', 'lin@ncnu.edu.tw', 'teacher', 'approved'),
 ('s113213001', '123456', '測試學生一', 's113213001@mail1.ncnu.edu.tw', 'student', 'approved'),
 ('s113213002', '123456', '待審核學生', 's113213002@mail1.ncnu.edu.tw', 'student', 'pending');
 
@@ -89,11 +87,9 @@ INSERT INTO rooms (room_code, room_name, floor, capacity, equipment, panorama_ur
 ('MB01', '管院B01階梯演講廳', 'B1', 120, '大型投影布幕、環繞音響、講桌電腦', '/static/pano/mb01.jpg', 50.0, 75.0);
 
 -- 預設借用測試資料（讓組員 B 直接有週借用表畫面可看）
-INSERT INTO bookings (room_id, user_id, booking_date, start_time, end_time, borrowed_items, purpose, review_status, review_comment, pickup_status) VALUES
-(1, 4, CURRENT_DATE, '13:00:00', '15:00:00', ARRAY['鑰匙', '投影筆'], '專題小組討論', 'approved', '準時歸還即可', 'not_picked'),
-(2, 4, CURRENT_DATE + INTERVAL '1 day', '18:00:00', '20:00:00', ARRAY['鑰匙', '筆電'], '系學會活動彩排', 'pending', NULL, 'not_picked');
-
--- 預設排課測試資料（刻意放兩筆同時段同教室，讓組員 C 測試時間衝突清單）
-INSERT INTO courses (course_name, teacher_id, room_id, day_of_week, start_time, end_time, schedule_status) VALUES
-('軟體工程', 2, 1, 3, '09:10:00', '12:00:00', 'assigned'),
-('系統分析與設計', 3, 1, 3, '10:10:00', '12:00:00', 'requested');
+INSERT INTO bookings (room_id, user_id, booking_date, start_time, end_time, borrowed_items, purpose, review_status, review_comment, pickup_status)
+SELECT 1, user_id, CURRENT_DATE, '13:00:00', '15:00:00', ARRAY['鑰匙', '投影筆'], '專題小組討論', 'approved', '準時歸還即可', 'not_picked'
+FROM users WHERE username = 's113213001'
+UNION ALL
+SELECT 2, user_id, CURRENT_DATE + INTERVAL '1 day', '18:00:00', '20:00:00', ARRAY['鑰匙', '筆電'], '系學會活動彩排', 'pending', NULL, 'not_picked'
+FROM users WHERE username = 's113213001';
