@@ -216,6 +216,67 @@
             margin-right: 4px;
         }
 
+        .course-submit-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            padding: 18px;
+            align-items: center;
+            justify-content: center;
+            background: rgba(74, 59, 50, 0.48);
+        }
+        .course-submit-modal.is-open { display: flex; }
+        .course-submit-dialog {
+            position: relative;
+            width: min(440px, 100%);
+            box-sizing: border-box;
+            padding: 24px;
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            background: var(--card-bg);
+            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+            animation: course-submit-pop 0.18s ease-out;
+        }
+        .course-submit-dialog h2 {
+            margin: 0 36px 8px 0;
+            color: var(--text-dark);
+            font-size: 1.2rem;
+        }
+        .course-submit-dialog > p {
+            margin: 0 0 16px;
+            color: #76675F;
+            line-height: 1.55;
+        }
+        .course-submit-details {
+            margin-bottom: 20px;
+            padding: 14px 16px;
+            border: 1px solid #F3E5AB;
+            border-radius: 12px;
+            background: #FFF8E1;
+        }
+        .course-submit-details strong { display: block; margin-bottom: 5px; }
+        .course-submit-details p { margin: 0; color: #76675F; font-size: 0.9rem; }
+        .course-submit-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+        .course-submit-actions .btn-submit-application { background: var(--accent-pink-dark); }
+        .course-edit-dialog { max-height: 90vh; overflow-y: auto; }
+        .course-edit-dialog > p { color: #2877C8; font-size: 0.9rem; }
+        .course-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .course-edit-actions button { flex: 1 1 110px; padding: 10px 8px; white-space: nowrap; }
+        .notice-dialog { text-align: center; }
+        .notice-message {
+            max-height: 60vh;
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+        .notice-actions { display: flex; justify-content: center; margin-top: 18px; }
+        .admin-course-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+        @keyframes course-submit-pop {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
         /* 管理員時間衝突清單 */
         .conflict-box {
             background-color: var(--danger-bg);
@@ -467,11 +528,131 @@
                 <span><i class="schedule-status-dot" style="background:#42A5F5;"></i>教師預覽（未送出）</span>
                 <span><i class="schedule-status-dot" style="background:#FB8C00;"></i>教師已申請（待管理員排課）</span>
                 <span><i class="schedule-status-dot" style="background:#EC407A;"></i>管理員已指派</span>
-                <span>點擊課程即可修改內容</span>
+                <span>教師點擊預覽可送出申請；點擊其他課程可修改</span>
             </div>
             <div id="calendar"></div>
         </div>
     </div>
+</div>
+
+<div id="courseSubmitModal" class="course-submit-modal" aria-hidden="true" onclick="closeCourseSubmitModal(event)">
+    <section class="course-submit-dialog" role="dialog" aria-modal="true" aria-labelledby="courseSubmitTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseSubmitTitle">確認送出排課申請</h2>
+        <p id="courseSubmitDescription">確認後會將這筆課程申請送交管理員審核與排課；點擊視窗外空白處即可取消。</p>
+        <div id="courseSubmitDetails" class="course-submit-details"></div>
+        <div class="course-submit-actions">
+            <button type="button" id="courseActionDeleteButton" class="btn-danger" onclick="deleteCourseFromSubmitModal()">刪除預覽</button>
+            <button type="button" id="courseActionEditButton" class="btn-edit" onclick="editCourseFromSubmitModal()">修改預覽</button>
+            <button type="button" id="confirmCourseSubmitButton" class="btn-submit-application" onclick="confirmCourseSubmission()">確認送出申請</button>
+        </div>
+    </section>
+</div>
+
+<div id="courseEditModal" class="course-submit-modal" aria-hidden="true" onclick="closeCourseEditModal(event)">
+    <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="courseEditTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseEditTitle">✏️ 修改排課資料</h2>
+        <p id="courseEditDescription">新增後會先保留為預覽；確認內容無誤後，再送出申請給管理員。</p>
+        <form id="courseEditForm" onsubmit="saveCourseEdit(event)">
+            <div class="form-group">
+                <label for="courseEditName">課程名稱</label>
+                <input type="text" id="courseEditName" required>
+            </div>
+            <div class="form-group">
+                <label for="courseEditRoom">教室</label>
+                <select id="courseEditRoom" required></select>
+            </div>
+            <div class="form-group">
+                <label for="courseEditDay">日期</label>
+                <select id="courseEditDay" required>
+                    <option value="1">星期一 (Monday)</option>
+                    <option value="2">星期二 (Tuesday)</option>
+                    <option value="3">星期三 (Wednesday)</option>
+                    <option value="4">星期四 (Thursday)</option>
+                    <option value="5">星期五 (Friday)</option>
+                    <option value="6">星期六 (Saturday)</option>
+                    <option value="7">星期日 (Sunday)</option>
+                </select>
+            </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="courseEditStartTime">上課時間</label>
+                    <select id="courseEditStartTime" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="courseEditEndTime">下課時間</label>
+                    <select id="courseEditEndTime" required></select>
+                </div>
+            </div>
+            <div class="course-edit-actions">
+                <button type="button" class="btn-secondary" onclick="closeCourseEditModal()">取消修改</button>
+                <button type="submit" id="courseEditSaveButton">更新預覽</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<div id="adminCourseModal" class="course-submit-modal" aria-hidden="true" onclick="closeAdminCourseModal(event)">
+    <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="adminCourseTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="adminCourseTitle">課程管理</h2>
+        <p id="adminCourseDescription">可修改課程內容，或確認排課。</p>
+        <div id="adminCourseSummary">
+            <div id="adminCourseDetails" class="course-submit-details"></div>
+            <div class="course-submit-actions">
+                <button type="button" class="btn-edit" onclick="beginAdminCourseEdit()">修改</button>
+                <button type="button" id="adminCourseConfirmButton" class="btn-approve" onclick="confirmAdminCourseAssignment()">確認排課</button>
+            </div>
+        </div>
+        <form id="adminCourseEditForm" onsubmit="saveAdminCourseEdit(event)" style="display:none;">
+            <div class="form-group">
+                <label for="adminCourseName">課程名稱</label>
+                <input type="text" id="adminCourseName" required>
+            </div>
+            <div class="form-group">
+                <label for="adminCourseTeacher">授課老師</label>
+                <select id="adminCourseTeacher" required></select>
+            </div>
+            <div class="form-group">
+                <label for="adminCourseRoom">教室</label>
+                <select id="adminCourseRoom" required></select>
+            </div>
+            <div class="form-group">
+                <label for="adminCourseDay">日期</label>
+                <select id="adminCourseDay" required>
+                    <option value="1">星期一 (Monday)</option>
+                    <option value="2">星期二 (Tuesday)</option>
+                    <option value="3">星期三 (Wednesday)</option>
+                    <option value="4">星期四 (Thursday)</option>
+                    <option value="5">星期五 (Friday)</option>
+                    <option value="6">星期六 (Saturday)</option>
+                    <option value="7">星期日 (Sunday)</option>
+                </select>
+            </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="adminCourseStartTime">上課時間</label>
+                    <select id="adminCourseStartTime" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="adminCourseEndTime">下課時間</label>
+                    <select id="adminCourseEndTime" required></select>
+                </div>
+            </div>
+            <div class="admin-course-edit-actions">
+                <button type="button" class="btn-secondary" onclick="cancelAdminCourseEdit()">取消修改</button>
+                <button type="submit" id="adminCourseSaveButton">儲存修改</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<div id="noticeModal" class="course-submit-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
+    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMessage" onclick="handleCourseDialogClick(event)">
+        <h2 id="noticeTitle">提示</h2>
+        <p id="noticeMessage" class="notice-message" aria-live="assertive"></p>
+        <div class="notice-actions">
+            <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
+        </div>
+    </section>
 </div>
 
 <script>
@@ -479,6 +660,54 @@
     // 連線設定：對應你目前的 uvicorn --port 8001
     // ==========================================
     const API_BASE = "http://127.0.0.1:8001/api";
+
+    const noticeQueue = [];
+    let noticeReturnFocusElement = null;
+
+    function showCenteredNotice(message) {
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) {
+            noticeReturnFocusElement = document.activeElement;
+        }
+        noticeQueue.push(String(message));
+        if (!modal.classList.contains('is-open')) {
+            displayNextNotice();
+        }
+    }
+
+    function displayNextNotice() {
+        if (noticeQueue.length === 0) return;
+
+        document.getElementById('noticeMessage').textContent = noticeQueue.shift();
+        const modal = document.getElementById('noticeModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('noticeCloseButton').focus();
+    }
+
+    function closeNoticeModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) return;
+        if (noticeQueue.length > 0) {
+            displayNextNotice();
+            return;
+        }
+
+        const closedByBackdrop = Boolean(event && event.target === event.currentTarget);
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        if (!closedByBackdrop &&
+            noticeReturnFocusElement?.isConnected &&
+            !noticeReturnFocusElement.matches('.fc-event')) {
+            noticeReturnFocusElement.focus();
+        }
+        noticeReturnFocusElement = null;
+    }
+
+    window.alert = showCenteredNotice;
 
     const DAY_NAMES = {
         1: '星期一',
@@ -577,6 +806,7 @@
     let dbTeachersByDepartment = {};
     let dbCourses = [];
     let calendarInstance = null;
+    let selectedCalendarEventElement = null;
     let activeScheduleFilter = null;
     const normalizedCourseScopes = new Set();
 
@@ -795,8 +1025,8 @@
             document.getElementById('adminScheduleFilterCard').style.display = 'none';
             document.getElementById('conflictSection').style.display = 'none';
             document.getElementById('userApprovalCard').style.display = 'none';
-            document.getElementById('listTitle').textContent = '📋 我的排課清單（僅可調整本人課程）';
-            document.getElementById('dragHint').textContent = '🔒 點擊本人課程可修改；已指派課程唯讀';
+            document.getElementById('listTitle').textContent = '📋 我的排課清單';
+            document.getElementById('dragHint').textContent = '🔒 可拖曳未指派課程；點擊預覽送審，待指派申請可修改或刪除';
             document.getElementById('teacherDraftHint').style.display = 'block';
             document.getElementById('submitBtn').textContent = '加入預覽';
         }
@@ -1059,12 +1289,7 @@
             }[c.schedule_status] || { className: 'status-requested', label: '排課申請處理中' };
             const actions = [];
 
-            if (user.role === 'admin' || c.schedule_status !== 'assigned') {
-                if (c.schedule_status === 'draft') {
-                    actions.push(
-                        `<button class="btn-approve" onclick="submitCourseApplication(${c.course_id})">確認送出申請</button>`
-                    );
-                }
+            if (user.role === 'admin') {
                 actions.push(`<button class="btn-danger" onclick="deleteCourse(${c.course_id})">刪除</button>`);
             }
 
@@ -1255,14 +1480,15 @@
                 start: `${anchorDate}T${c.start_time}`,
                 end: `${anchorDate}T${c.end_time}`,
                 backgroundColor: statusColor,
-                borderColor: 'transparent'
+                borderColor: 'transparent',
+                editable: isAdmin || c.schedule_status !== 'assigned'
             };
         });
 
         if (calendarInstance) {
             calendarInstance.removeAllEvents();
             calendarInstance.addEventSource(events);
-            calendarInstance.setOption('editable', isAdmin);
+            calendarInstance.setOption('editable', true);
             return;
         }
 
@@ -1290,7 +1516,11 @@
             height: 'auto',
             eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
             events: events,
-            editable: isAdmin,
+            editable: true,
+            eventDidMount: info => {
+                info.el.dataset.scheduleBackgroundColor = info.event.backgroundColor;
+                info.el.dataset.scheduleBorderColor = info.event.borderColor;
+            },
             eventClick: handleCalendarEventClick,
             eventDrop: info => handleCalendarDragOrResize(info, true),
             eventResize: info => handleCalendarDragOrResize(info, false)
@@ -1301,17 +1531,56 @@
 
     function handleCalendarEventClick(info) {
         info.jsEvent.preventDefault();
+        restoreSelectedCalendarEvent();
+        selectedCalendarEventElement = info.el;
         const courseId = Number(info.event.id);
         const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
         if (!course || !user) return;
-        if (user.role !== 'admin' && course.schedule_status === 'assigned') {
-            alert('已由管理員指派的課程不可由教師修改。');
+        if (user.role === 'admin') {
+            openAdminCourseModal(course, info.el);
+            return;
+        }
+        if (user.role === 'teacher' && course.schedule_status === 'draft') {
+            openCourseSubmitModal(course, info.el, 'draft');
+            return;
+        }
+        if (user.role === 'teacher' && course.schedule_status === 'requested') {
+            openCourseSubmitModal(course, info.el, 'requested');
+            return;
+        }
+        if (user.role === 'teacher' && course.schedule_status === 'assigned') {
+            alert('已指派課程不可由教師修改或刪除。');
             return;
         }
 
         startEditCourse(courseId);
         document.getElementById('courseForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function restoreSelectedCalendarEvent() {
+        const eventElement = selectedCalendarEventElement;
+        if (!eventElement) return;
+
+        if (eventElement.isConnected) {
+            if (eventElement.dataset.scheduleBackgroundColor) {
+                eventElement.style.backgroundColor = eventElement.dataset.scheduleBackgroundColor;
+            }
+            if (eventElement.dataset.scheduleBorderColor) {
+                eventElement.style.borderColor = eventElement.dataset.scheduleBorderColor;
+            }
+            eventElement.style.filter = '';
+            eventElement.style.opacity = '';
+            eventElement.classList.remove('fc-event-selected');
+            eventElement.blur();
+        }
+        selectedCalendarEventElement = null;
+    }
+
+    function handleScheduleBlankClick(event) {
+        if (!event.target.closest('.fc-event')) {
+            restoreSelectedCalendarEvent();
+        }
     }
 
     async function handleCalendarDragOrResize(info, preservePeriodCount) {
@@ -1409,19 +1678,497 @@
     // ==========================================
     // 4. 新增 / 修改 / 刪除課程操作（直接寫入資料庫）
     // ==========================================
-    async function submitCourseApplication(courseId) {
-        if (!confirm('確認將這筆預覽課程送交管理員申請排課嗎？送出後會顯示在管理員的課表中。')) return;
+    let pendingCourseSubmissionId = null;
+    let pendingCourseActionStatus = null;
+    let courseSubmitReturnFocus = null;
 
+    function openCourseSubmitModal(course, returnFocusElement, actionStatus = 'draft') {
+        pendingCourseSubmissionId = course.course_id;
+        pendingCourseActionStatus = actionStatus;
+        courseSubmitReturnFocus = returnFocusElement;
+
+        const room = dbRooms.find(item => item.room_id === course.room_id);
+        const details = document.getElementById('courseSubmitDetails');
+        const courseName = document.createElement('strong');
+        const courseTime = document.createElement('p');
+        courseName.textContent = course.course_name;
+        courseTime.textContent =
+            `每週${DAY_NAMES[course.day_of_week]}｜${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}｜${room?.room_code || '未指定教室'}`;
+        details.replaceChildren(courseName, courseTime);
+
+        const isPreview = actionStatus === 'draft';
+        const isRequested = actionStatus === 'requested';
+        document.getElementById('courseSubmitTitle').textContent =
+            isPreview ? '確認送出排課申請' : '待指派申請';
+        document.getElementById('courseSubmitDescription').textContent = isPreview
+            ? '確認後會將這筆課程申請送交管理員審核與排課；點擊視窗外空白處即可取消。'
+            : '這筆申請尚待管理員指派；你可以修改或刪除申請，點擊視窗外空白處即可取消。';
+        document.getElementById('courseActionDeleteButton').textContent =
+            isPreview ? '刪除預覽' : isRequested ? '刪除申請' : '刪除課程';
+        document.getElementById('courseActionEditButton').textContent =
+            isPreview ? '修改預覽' : isRequested ? '修改申請' : '修改課程';
+        document.getElementById('confirmCourseSubmitButton').style.display =
+            isPreview ? '' : 'none';
+
+        const modal = document.getElementById('courseSubmitModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById(isPreview ? 'confirmCourseSubmitButton' : 'courseActionEditButton').focus();
+    }
+
+    function closeCourseSubmitModal(event, restoreFocus = true) {
+        if (event && event.target !== event.currentTarget) return;
+
+        const closedByBackdrop = Boolean(event && event.target === event.currentTarget);
+        const modal = document.getElementById('courseSubmitModal');
+        if (!modal.classList.contains('is-open')) return;
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        pendingCourseSubmissionId = null;
+        pendingCourseActionStatus = null;
+
+        if (!closedByBackdrop && restoreFocus && courseSubmitReturnFocus?.isConnected) {
+            courseSubmitReturnFocus.focus();
+        }
+        courseSubmitReturnFocus = null;
+    }
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            if (document.getElementById('noticeModal').classList.contains('is-open')) {
+                closeNoticeModal();
+                return;
+            }
+            closeAdminCourseModal();
+            closeCourseSubmitModal();
+            closeCourseEditModal();
+        }
+    });
+    document.addEventListener('click', handleScheduleBlankClick);
+
+    function editCourseFromSubmitModal() {
+        if (pendingCourseSubmissionId === null) return;
+        const course = dbCourses.find(item => item.course_id === pendingCourseSubmissionId);
+        const returnFocusElement = courseSubmitReturnFocus;
+        closeCourseSubmitModal(null, false);
+        if (course) openCourseEditModal(course, returnFocusElement);
+    }
+
+    let pendingCourseEditId = null;
+    let pendingCourseEditStatus = null;
+    let courseEditReturnFocus = null;
+    let isSavingCourseEdit = false;
+
+    function openCourseEditModal(course, returnFocusElement) {
+        if (!course || !['draft', 'requested'].includes(course.schedule_status)) return;
+
+        pendingCourseEditId = course.course_id;
+        pendingCourseEditStatus = course.schedule_status;
+        courseEditReturnFocus = returnFocusElement;
+
+        document.getElementById('courseEditName').value = course.course_name;
+        document.getElementById('courseEditDay').value = String(course.day_of_week);
+
+        const roomSelect = document.getElementById('courseEditRoom');
+        roomSelect.replaceChildren();
+        dbScheduleRooms.forEach(room => {
+            const option = document.createElement('option');
+            option.value = String(room.room_id);
+            option.textContent = `${room.room_code} - ${room.room_name}`;
+            roomSelect.appendChild(option);
+        });
+        const roomValue = String(course.room_id ?? '');
+        if (!Array.from(roomSelect.options).some(option => option.value === roomValue)) {
+            const room = dbRooms.find(item => item.room_id === course.room_id);
+            const option = document.createElement('option');
+            option.value = roomValue;
+            option.textContent = room
+                ? `原排課教室（${room.room_code} - ${room.room_name}）`
+                : `原排課教室（${roomValue}）`;
+            roomSelect.appendChild(option);
+        }
+        roomSelect.value = roomValue;
+
+        const startSelect = document.getElementById('courseEditStartTime');
+        const endSelect = document.getElementById('courseEditEndTime');
+        startSelect.replaceChildren(...CLASS_PERIODS.map(period => {
+            const option = document.createElement('option');
+            option.value = period.start;
+            option.textContent = `${period.code} 節（${period.start}）`;
+            return option;
+        }));
+        endSelect.replaceChildren(...CLASS_PERIODS.map(period => {
+            const option = document.createElement('option');
+            option.value = period.end;
+            option.textContent = `${period.code} 節（${period.end}）`;
+            return option;
+        }));
+        setCourseTime(startSelect, course.start_time.slice(0, 5));
+        setCourseTime(endSelect, course.end_time.slice(0, 5));
+
+        const isDraft = course.schedule_status === 'draft';
+        document.getElementById('courseEditDescription').textContent = isDraft
+            ? '新增後會先保留為預覽；確認內容無誤後，再送出申請給管理員。'
+            : '這筆申請已送出且待管理員指派；修改後按「更新已送出申請」即可更新內容。';
+        document.getElementById('courseEditSaveButton').textContent =
+            isDraft ? '更新預覽' : '更新已送出申請';
+
+        const modal = document.getElementById('courseEditModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('courseEditName').focus();
+    }
+
+    function closeCourseEditModal(event, force = false) {
+        if (event && event.target !== event.currentTarget) return;
+        if (isSavingCourseEdit && !force) return;
+
+        const closedByBackdrop = Boolean(event && event.target === event.currentTarget);
+        const modal = document.getElementById('courseEditModal');
+        if (!modal.classList.contains('is-open')) return;
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        pendingCourseEditId = null;
+        pendingCourseEditStatus = null;
+
+        if (!closedByBackdrop && courseEditReturnFocus?.isConnected) {
+            courseEditReturnFocus.focus();
+        }
+        courseEditReturnFocus = null;
+    }
+
+    function handleCourseDialogClick(event) {
+        event.stopPropagation();
+        if (!event.target.closest('button, input, select, textarea, a')) {
+            blurFocusedDialogButton();
+        }
+    }
+
+    function blurFocusedDialogButton() {
+        if (document.activeElement?.tagName === 'BUTTON') {
+            document.activeElement.blur();
+        }
+    }
+
+    let adminCourseModalCourseId = null;
+    let adminCourseModalReturnFocus = null;
+    let isSavingAdminCourse = false;
+
+    function openAdminCourseModal(course, returnFocusElement) {
+        adminCourseModalCourseId = course.course_id;
+        adminCourseModalReturnFocus = returnFocusElement;
+        renderAdminCourseSummary(course);
+        document.getElementById('adminCourseSummary').style.display = '';
+        document.getElementById('adminCourseEditForm').style.display = 'none';
+
+        const modal = document.getElementById('adminCourseModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        modal.querySelector('.btn-edit').focus();
+    }
+
+    function renderAdminCourseSummary(course) {
+        const teacher = dbTeachers.find(item => item.user_id === course.teacher_id);
+        const room = dbRooms.find(item => item.room_id === course.room_id);
+        const details = document.getElementById('adminCourseDetails');
+        const name = document.createElement('strong');
+        const teacherLine = document.createElement('p');
+        const timeLine = document.createElement('p');
+        const statusLine = document.createElement('p');
+        name.textContent = course.course_name;
+        teacherLine.textContent = `授課老師：${teacher?.full_name || `老師ID:${course.teacher_id}`}｜教室：${room?.room_code || '未指定教室'}`;
+        timeLine.textContent = `每週${DAY_NAMES[course.day_of_week]}｜${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}`;
+        statusLine.textContent = course.schedule_status === 'requested' ? '狀態：待指派' : '狀態：已指派';
+        details.replaceChildren(name, teacherLine, timeLine, statusLine);
+        document.getElementById('adminCourseDescription').textContent =
+            course.schedule_status === 'requested'
+                ? '可修改課程內容，或確認排課。'
+                : '此課程已指派，可修改課程內容。';
+        document.getElementById('adminCourseConfirmButton').style.display =
+            course.schedule_status === 'requested' ? '' : 'none';
+    }
+
+    function beginAdminCourseEdit() {
+        if (adminCourseModalCourseId === null) return;
+        const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
+        if (!course) return;
+
+        document.getElementById('adminCourseName').value = course.course_name;
+        const teacherSelect = document.getElementById('adminCourseTeacher');
+        teacherSelect.replaceChildren();
+        dbTeachers.forEach(teacher => {
+            const option = document.createElement('option');
+            option.value = String(teacher.user_id);
+            option.textContent = teacher.full_name;
+            teacherSelect.appendChild(option);
+        });
+        const teacherValue = String(course.teacher_id);
+        if (!Array.from(teacherSelect.options).some(option => option.value === teacherValue)) {
+            const option = document.createElement('option');
+            option.value = teacherValue;
+            option.textContent = `原授課老師（${teacherValue}）`;
+            teacherSelect.appendChild(option);
+        }
+        teacherSelect.value = teacherValue;
+
+        const roomSelect = document.getElementById('adminCourseRoom');
+        roomSelect.replaceChildren();
+        dbScheduleRooms.forEach(room => {
+            const option = document.createElement('option');
+            option.value = String(room.room_id);
+            option.textContent = `${room.room_code} - ${room.room_name}`;
+            roomSelect.appendChild(option);
+        });
+        const roomValue = String(course.room_id ?? '');
+        if (!Array.from(roomSelect.options).some(option => option.value === roomValue)) {
+            const room = dbRooms.find(item => item.room_id === course.room_id);
+            const option = document.createElement('option');
+            option.value = roomValue;
+            option.textContent = room
+                ? `原排課教室（${room.room_code} - ${room.room_name}）`
+                : `原排課教室（${roomValue}）`;
+            roomSelect.appendChild(option);
+        }
+        roomSelect.value = roomValue;
+
+        document.getElementById('adminCourseDay').value = String(course.day_of_week);
+        const startSelect = document.getElementById('adminCourseStartTime');
+        const endSelect = document.getElementById('adminCourseEndTime');
+        startSelect.replaceChildren(...CLASS_PERIODS.map(period => {
+            const option = document.createElement('option');
+            option.value = period.start;
+            option.textContent = `${period.code} 節（${period.start}）`;
+            return option;
+        }));
+        endSelect.replaceChildren(...CLASS_PERIODS.map(period => {
+            const option = document.createElement('option');
+            option.value = period.end;
+            option.textContent = `${period.code} 節（${period.end}）`;
+            return option;
+        }));
+        setCourseTime(startSelect, course.start_time.slice(0, 5));
+        setCourseTime(endSelect, course.end_time.slice(0, 5));
+
+        document.getElementById('adminCourseSummary').style.display = 'none';
+        document.getElementById('adminCourseEditForm').style.display = '';
+        document.getElementById('adminCourseName').focus();
+    }
+
+    function cancelAdminCourseEdit() {
+        if (adminCourseModalCourseId === null) return;
+        const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
+        if (course) renderAdminCourseSummary(course);
+        document.getElementById('adminCourseEditForm').style.display = 'none';
+        document.getElementById('adminCourseSummary').style.display = '';
+        document.querySelector('#adminCourseSummary .btn-edit').focus();
+    }
+
+    function closeAdminCourseModal(event, force = false, restoreFocus = true) {
+        if (event && event.target !== event.currentTarget) return;
+        if (isSavingAdminCourse && !force) return;
+
+        const closedByBackdrop = Boolean(event && event.target === event.currentTarget);
+        const modal = document.getElementById('adminCourseModal');
+        if (!modal.classList.contains('is-open')) return;
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        adminCourseModalCourseId = null;
+
+        if (!closedByBackdrop && restoreFocus && adminCourseModalReturnFocus?.isConnected) {
+            adminCourseModalReturnFocus.focus();
+        }
+        adminCourseModalReturnFocus = null;
+    }
+
+    async function saveAdminCourseEdit(event) {
+        event.preventDefault();
+        if (adminCourseModalCourseId === null || isSavingAdminCourse) return;
+
+        const courseId = adminCourseModalCourseId;
+        const payload = {
+            course_name: document.getElementById('adminCourseName').value.trim(),
+            teacher_id: Number(document.getElementById('adminCourseTeacher').value),
+            room_id: Number(document.getElementById('adminCourseRoom').value),
+            day_of_week: Number(document.getElementById('adminCourseDay').value),
+            start_time: `${document.getElementById('adminCourseStartTime').value}:00`,
+            end_time: `${document.getElementById('adminCourseEndTime').value}:00`
+        };
+        if (!payload.course_name) {
+            alert('請輸入課程名稱。');
+            return;
+        }
+        if (payload.start_time >= payload.end_time) {
+            alert('結束時間必須晚於開始時間！');
+            return;
+        }
+
+        const buttons = Array.from(document.querySelectorAll('#adminCourseEditForm button'));
+        buttons.forEach(button => { button.disabled = true; });
+        isSavingAdminCourse = true;
+        let changesSaved = false;
+        try {
+            const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+                method: 'PUT',
+                headers: getScheduleAuthHeaders(true),
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || '儲存課程修改失敗');
+            }
+            changesSaved = true;
+            await refreshAllViews();
+            const updatedCourse = dbCourses.find(item => item.course_id === courseId);
+            if (!updatedCourse) throw new Error('重新載入後找不到更新的課程');
+            renderAdminCourseSummary(updatedCourse);
+            document.getElementById('adminCourseEditForm').style.display = 'none';
+            document.getElementById('adminCourseSummary').style.display = '';
+            document.querySelector('#adminCourseSummary .btn-edit').focus();
+            alert('課程資料已更新。');
+        } catch (error) {
+            if (changesSaved) {
+                try {
+                    await refreshAllViews();
+                } catch (refreshError) {
+                    alert(`修改內容已更新，但重新載入課表失敗：${refreshError.message}`);
+                    return;
+                }
+                const updatedCourse = dbCourses.find(item => item.course_id === courseId);
+                if (updatedCourse) renderAdminCourseSummary(updatedCourse);
+                document.getElementById('adminCourseEditForm').style.display = 'none';
+                document.getElementById('adminCourseSummary').style.display = '';
+                alert(`修改內容已更新，但更新畫面失敗：${error.message}`);
+            } else {
+                alert(`儲存課程修改失敗：${error.message}`);
+            }
+        } finally {
+            buttons.forEach(button => { button.disabled = false; });
+            isSavingAdminCourse = false;
+        }
+    }
+
+    async function confirmAdminCourseAssignment() {
+        if (adminCourseModalCourseId === null || isSavingAdminCourse) return;
+        const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
+        if (!course || course.schedule_status !== 'requested') return;
+
+        const courseId = adminCourseModalCourseId;
+        const button = document.getElementById('adminCourseConfirmButton');
+        button.disabled = true;
+        isSavingAdminCourse = true;
+        try {
+            const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+                method: 'PUT',
+                headers: getScheduleAuthHeaders(true),
+                body: JSON.stringify({ schedule_status: 'assigned' })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || '確認排課失敗');
+            }
+            closeAdminCourseModal(null, true, false);
+            await refreshAllViews();
+            alert('排課已確認並完成指派。');
+        } catch (error) {
+            alert(`確認排課失敗：${error.message}`);
+        } finally {
+            button.disabled = false;
+            isSavingAdminCourse = false;
+        }
+    }
+
+    async function saveCourseEdit(event) {
+        event.preventDefault();
+        if (pendingCourseEditId === null || isSavingCourseEdit) return;
+
+        const courseId = pendingCourseEditId;
+        const editStatus = pendingCourseEditStatus;
+        const payload = {
+            course_name: document.getElementById('courseEditName').value.trim(),
+            room_id: Number(document.getElementById('courseEditRoom').value),
+            day_of_week: Number(document.getElementById('courseEditDay').value),
+            start_time: `${document.getElementById('courseEditStartTime').value}:00`,
+            end_time: `${document.getElementById('courseEditEndTime').value}:00`
+        };
+        if (!payload.course_name) {
+            alert('請輸入課程名稱。');
+            return;
+        }
+        if (payload.start_time >= payload.end_time) {
+            alert('結束時間必須晚於開始時間！');
+            return;
+        }
+
+        const buttons = Array.from(document.querySelectorAll('#courseEditForm button'));
+        buttons.forEach(button => { button.disabled = true; });
+        isSavingCourseEdit = true;
+        let changesSaved = false;
+        try {
+            const updateResponse = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+                method: 'PUT',
+                headers: getScheduleAuthHeaders(true),
+                body: JSON.stringify(payload)
+            });
+            if (!updateResponse.ok) {
+                const error = await updateResponse.json();
+                throw new Error(error.detail || '更新申請失敗');
+            }
+            changesSaved = true;
+
+            closeCourseEditModal(null, true);
+            await refreshAllViews();
+            alert(editStatus === 'draft' ? '預覽課程已更新。' : '已送出申請已更新。');
+        } catch (error) {
+            if (changesSaved) {
+                try {
+                    await refreshAllViews();
+                } catch (refreshError) {
+                    alert(`修改內容已更新，但重新載入課表失敗：${refreshError.message}`);
+                    return;
+                }
+                alert(`修改內容已更新，但更新畫面失敗：${error.message}`);
+            } else {
+                alert(`更新申請失敗：${error.message}`);
+            }
+        } finally {
+            buttons.forEach(button => { button.disabled = false; });
+            isSavingCourseEdit = false;
+        }
+    }
+
+    async function deleteCourseFromSubmitModal() {
+        if (pendingCourseSubmissionId === null) return;
+        await deleteCourse(pendingCourseSubmissionId, pendingCourseActionStatus);
+    }
+
+    async function confirmCourseSubmission() {
+        if (pendingCourseSubmissionId === null || pendingCourseActionStatus !== 'draft') return;
+
+        const button = document.getElementById('confirmCourseSubmitButton');
+        button.disabled = true;
+        try {
+            await submitCourseApplication(pendingCourseSubmissionId);
+        } catch (error) {
+            alert(`送出排課申請失敗：${error.message}`);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function submitCourseApplication(courseId) {
         const response = await fetch(`${API_BASE}/schedules/courses/${courseId}/submit`, {
             method: 'POST',
             headers: getScheduleAuthHeaders()
         });
         if (!response.ok) {
             const error = await response.json();
-            alert(error.detail || '送出排課申請失敗');
-            return;
+            throw new Error(error.detail || '送出排課申請失敗');
         }
 
+        closeCourseSubmitModal();
         await refreshAllViews();
     }
 
@@ -1472,8 +2219,8 @@
         const course = dbCourses.find(c => c.course_id === courseId);
         if (!course) return;
         const user = getCurrentUser();
-        if (user.role !== 'admin' && course.schedule_status === 'assigned') {
-            alert('已由管理員指派的課程不可由教師修改。');
+        if (user.role === 'teacher' && course.schedule_status === 'assigned') {
+            alert('已指派課程不可由教師修改或刪除。');
             return;
         }
 
@@ -1494,12 +2241,21 @@
         document.getElementById('formTitle').textContent = '✏️ 修改排課資料';
         document.getElementById('submitBtn').textContent = user.role === 'admin'
             ? (course.schedule_status === 'assigned' ? '儲存指派課程' : '儲存申請資料')
-            : (course.schedule_status === 'draft' ? '更新預覽' : '更新已送出申請');
+            : (course.schedule_status === 'draft'
+                ? '更新預覽'
+                : course.schedule_status === 'assigned'
+                    ? '更新已指派課程'
+                    : '更新已送出申請');
         document.getElementById('cancelEditBtn').style.display = 'inline-block';
     }
 
-    async function deleteCourse(courseId) {
-        if (!confirm('確定要刪除這筆排課資料嗎？')) return;
+    async function deleteCourse(courseId, modalStatus = null) {
+        const confirmation = modalStatus === 'draft'
+            ? '確定要刪除這筆預覽課程嗎？'
+            : modalStatus === 'requested'
+                ? '確定要刪除這筆待指派申請嗎？'
+                : '確定要刪除這筆排課資料嗎？';
+        if (!confirm(confirmation)) return;
 
         const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
             method: 'DELETE',
@@ -1510,6 +2266,7 @@
             alert(error.detail || '刪除課程失敗');
             return;
         }
+        if (modalStatus) closeCourseSubmitModal();
         await refreshAllViews();
     }
 

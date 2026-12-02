@@ -403,7 +403,7 @@ def update_course(
                 if course["teacher_id"] != current_user["user_id"]:
                     raise HTTPException(status_code=403, detail="教師只能修改自己的課程")
                 if course["schedule_status"] == "assigned":
-                    raise HTTPException(status_code=403, detail="已由管理員指派的課程不可由教師修改")
+                    raise HTTPException(status_code=403, detail="已指派課程不可由教師修改")
                 if fields.get("teacher_id", current_user["user_id"]) != current_user["user_id"]:
                     raise HTTPException(status_code=403, detail="教師不能更改課程的授課老師")
                 if "schedule_status" in fields:
@@ -471,7 +471,7 @@ def delete_course(course_id: int, current_user: dict = Depends(get_current_sched
             if current_user["role"] != "admin" and course["teacher_id"] != current_user["user_id"]:
                 raise HTTPException(status_code=403, detail="教師只能刪除自己的課程")
             if current_user["role"] != "admin" and course["schedule_status"] == "assigned":
-                raise HTTPException(status_code=403, detail="已由管理員指派的課程不可由教師刪除")
+                raise HTTPException(status_code=403, detail="已指派課程不可由教師刪除")
 
             cur.execute("DELETE FROM courses WHERE course_id = %s RETURNING course_id", (course_id,))
             deleted = cur.fetchone()
