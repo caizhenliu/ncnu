@@ -46,6 +46,66 @@
             gap: 12px;
         }
 
+        .notification-wrapper { position: relative; }
+        button.notification-bell {
+            position: relative;
+            padding: 7px 10px;
+            background: #FFF;
+            color: var(--text-dark);
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+        .notification-count {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 18px;
+            padding: 2px 4px;
+            border-radius: 10px;
+            background: #D32F2F;
+            color: white;
+            font-size: 0.7rem;
+            line-height: 1.2;
+        }
+        .notification-panel {
+            position: absolute;
+            z-index: 2100;
+            top: calc(100% + 10px);
+            right: 0;
+            width: min(340px, calc(100vw - 32px));
+            max-height: 420px;
+            overflow-y: auto;
+            padding: 14px;
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 8px 24px rgba(50, 35, 30, 0.2);
+        }
+        .notification-panel[hidden] { display: none; }
+        .notification-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        button.notification-mark-read {
+            padding: 5px 8px;
+            background: transparent;
+            color: #8D6E63;
+            font-size: 0.78rem;
+        }
+        .notification-item {
+            padding: 10px;
+            border-radius: 8px;
+            background: #F7F5F2;
+        }
+        .notification-item + .notification-item { margin-top: 8px; }
+        .notification-item.unread { background: #FFF3E0; }
+        .notification-item p { margin: 4px 0; font-size: 0.88rem; }
+        .notification-item time,
+        .notification-empty { color: #76675F; font-size: 0.78rem; }
+
         .badge {
             background: #FFF;
             padding: 4px 10px;
@@ -345,6 +405,19 @@
     <div class="user-bar" id="headerUserBar" style="display:none;">
         <span id="currentUserDisplay"></span>
         <span id="currentRoleBadge" class="badge"></span>
+        <div id="teacherNotificationWrapper" class="notification-wrapper" style="display:none;">
+            <button type="button" id="teacherNotificationBell" class="notification-bell" aria-label="排課通知" aria-expanded="false" aria-controls="teacherNotificationPanel" onclick="toggleTeacherNotifications()">
+                <span aria-hidden="true">🔔</span>
+                <span id="teacherNotificationCount" class="notification-count" hidden></span>
+            </button>
+            <section id="teacherNotificationPanel" class="notification-panel" aria-label="排課通知清單" hidden>
+                <div class="notification-panel-header">
+                    <strong>排課通知</strong>
+                    <button type="button" id="teacherNotificationMarkRead" class="notification-mark-read" onclick="markAllTeacherNotificationsRead()">全部標為已讀</button>
+                </div>
+                <div id="teacherNotificationList" aria-live="polite"></div>
+            </section>
+        </div>
         <button class="btn-secondary" onclick="handleLogout()">登出</button>
     </div>
 </header>
@@ -601,6 +674,7 @@
         <div id="adminCourseSummary">
             <div id="adminCourseDetails" class="course-submit-details"></div>
             <div class="course-submit-actions">
+                <button type="button" id="adminCourseDeleteButton" class="btn-danger" onclick="deleteAdminCourseFromModal()">刪除</button>
                 <button type="button" class="btn-edit" onclick="beginAdminCourseEdit()">修改</button>
                 <button type="button" id="adminCourseConfirmButton" class="btn-approve" onclick="confirmAdminCourseAssignment()">確認排課</button>
             </div>
@@ -811,6 +885,9 @@
     let calendarInstance = null;
     let selectedCalendarEventElement = null;
     let activeScheduleFilter = null;
+    let teacherNotifications = [];
+    let teacherNotificationRefreshTimer = null;
+    let isRefreshingTeacherNotifications = false;
     const normalizedCourseScopes = new Set();
 
     // ==========================================
@@ -890,6 +967,10 @@
     }
 
     async function handleLogout() {
+        if (teacherNotificationRefreshTimer !== null) {
+            clearInterval(teacherNotificationRefreshTimer);
+            teacherNotificationRefreshTimer = null;
+        }
         const token = localStorage.getItem('se_token');
         if (token) {
             try {
@@ -924,6 +1005,115 @@
         return headers;
     }
 
+    function toggleTeacherNotifications() {
+        const panel = document.getElementById('teacherNotificationPanel');
+        const isOpening = panel.hidden;
+        panel.hidden = !isOpening;
+        document.getElementById('teacherNotificationBell').setAttribute('aria-expanded', String(isOpening));
+        if (isOpening) refreshTeacherNotifications();
+    }
+
+    function closeTeacherNotificationsOnOutsideClick(event) {
+        const wrapper = document.getElementById('teacherNotificationWrapper');
+        const panel = document.getElementById('teacherNotificationPanel');
+        if (!panel.hidden && !wrapper.contains(event.target)) {
+            panel.hidden = true;
+            document.getElementById('teacherNotificationBell').setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    document.addEventListener('click', closeTeacherNotificationsOnOutsideClick);
+
+    function renderTeacherNotifications(unreadCount) {
+        const list = document.getElementById('teacherNotificationList');
+        const countBadge = document.getElementById('teacherNotificationCount');
+        const markReadButton = document.getElementById('teacherNotificationMarkRead');
+        const count = Number(unreadCount) || 0;
+        countBadge.textContent = count > 99 ? '99+' : String(count);
+        countBadge.hidden = count === 0;
+        markReadButton.hidden = count === 0;
+        list.replaceChildren();
+
+        if (teacherNotifications.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'notification-empty';
+            emptyMessage.textContent = '目前沒有排課通知。';
+            list.appendChild(emptyMessage);
+            return;
+        }
+
+        teacherNotifications.forEach(notification => {
+            const item = document.createElement('article');
+            item.className = `notification-item${notification.read_at ? '' : ' unread'}`;
+            const title = document.createElement('strong');
+            title.textContent = '排課已確認';
+            const message = document.createElement('p');
+            message.textContent = `「${notification.course_name}」已由管理員確認並完成指派。`;
+            const timestamp = document.createElement('time');
+            const createdAt = new Date(notification.created_at);
+            if (!Number.isNaN(createdAt.getTime())) {
+                timestamp.dateTime = createdAt.toISOString();
+                timestamp.textContent = createdAt.toLocaleString('zh-TW');
+            }
+            item.append(title, message, timestamp);
+            list.appendChild(item);
+        });
+    }
+
+    async function refreshTeacherNotifications() {
+        if (isRefreshingTeacherNotifications || getCurrentUser()?.role !== 'teacher') return;
+        isRefreshingTeacherNotifications = true;
+        try {
+            const response = await fetch(`${API_BASE}/schedules/notifications`, {
+                headers: getScheduleAuthHeaders()
+            });
+            if (response.status === 401) {
+                await handleLogout();
+                alert('登入工作階段已失效，請重新登入。');
+                return;
+            }
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || `HTTP ${response.status}`);
+            }
+            const result = await response.json();
+            teacherNotifications = result.notifications || [];
+            renderTeacherNotifications(result.unread_count);
+        } catch (error) {
+            console.error('讀取排課通知失敗：', error);
+            const list = document.getElementById('teacherNotificationList');
+            list.replaceChildren();
+            const errorMessage = document.createElement('p');
+            errorMessage.className = 'notification-empty';
+            errorMessage.textContent = '通知暫時無法載入，請稍後重試。';
+            list.appendChild(errorMessage);
+        } finally {
+            isRefreshingTeacherNotifications = false;
+        }
+    }
+
+    async function markAllTeacherNotificationsRead() {
+        try {
+            const response = await fetch(`${API_BASE}/schedules/notifications/read`, {
+                method: 'POST',
+                headers: getScheduleAuthHeaders()
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || `HTTP ${response.status}`);
+            }
+            await refreshTeacherNotifications();
+        } catch (error) {
+            console.error('更新排課通知狀態失敗：', error);
+            const list = document.getElementById('teacherNotificationList');
+            list.replaceChildren();
+            const errorMessage = document.createElement('p');
+            errorMessage.className = 'notification-empty';
+            errorMessage.textContent = '無法更新通知狀態，請稍後重試。';
+            list.appendChild(errorMessage);
+        }
+    }
+
     function checkAuthAndRender() {
         let user = getCurrentUser();
         if (user && !localStorage.getItem('se_token')) {
@@ -938,6 +1128,7 @@
             authSection.style.display = 'block';
             mainAppSection.style.display = 'none';
             headerUserBar.style.display = 'none';
+            document.getElementById('teacherNotificationWrapper').style.display = 'none';
         } else {
             authSection.style.display = 'none';
             mainAppSection.style.display = 'grid';
@@ -987,6 +1178,16 @@
     }
 
     async function initPage(user) {
+        if (teacherNotificationRefreshTimer !== null) {
+            clearInterval(teacherNotificationRefreshTimer);
+            teacherNotificationRefreshTimer = null;
+        }
+        document.getElementById('teacherNotificationWrapper').style.display =
+            user.role === 'teacher' ? 'block' : 'none';
+        document.getElementById('teacherNotificationPanel').hidden = true;
+        document.getElementById('teacherNotificationBell').setAttribute('aria-expanded', 'false');
+        teacherNotifications = [];
+        renderTeacherNotifications(0);
         document.getElementById('currentUserDisplay').textContent = `您好，${user.full_name}`;
         document.getElementById('currentRoleBadge').textContent = user.role === 'admin' ? '系統管理員' : '授課老師';
 
@@ -1035,6 +1236,12 @@
         }
 
         await refreshAllViews(true);
+        if (user.role === 'teacher' && getCurrentUser()?.user_id === user.user_id) {
+            await refreshTeacherNotifications();
+            if (getCurrentUser()?.user_id === user.user_id) {
+                teacherNotificationRefreshTimer = window.setInterval(refreshTeacherNotifications, 30000);
+            }
+        }
     }
 
     // ==========================================
@@ -1290,12 +1497,6 @@
                 requested: { className: 'status-requested', label: '已送出申請・待管理員排課' },
                 assigned: { className: 'status-assigned', label: '管理員已指派' }
             }[c.schedule_status] || { className: 'status-requested', label: '排課申請處理中' };
-            const actions = [];
-
-            if (user.role === 'admin') {
-                actions.push(`<button class="btn-danger" onclick="deleteCourse(${c.course_id})">刪除</button>`);
-            }
-
             return `
                 <div class="course-item">
                     <div class="course-info">
@@ -1304,9 +1505,6 @@
                         <p>🕒 每週<strong>${DAY_NAMES[c.day_of_week]}</strong> (${c.start_time.slice(0,5)} ~ ${c.end_time.slice(0,5)})</p>
                         <span class="status-tag ${status.className}">${status.label}</span>
                     </div>
-                    ${actions.length
-                        ? `<div style="display:flex; flex-direction:column; gap:6px;">${actions.join('')}</div>`
-                        : ''}
                 </div>
             `;
         }).join('');
@@ -1968,6 +2166,11 @@
         document.querySelector('#adminCourseSummary .btn-edit').focus();
     }
 
+    async function deleteAdminCourseFromModal() {
+        if (adminCourseModalCourseId === null) return;
+        await deleteCourse(adminCourseModalCourseId, null, true);
+    }
+
     function closeAdminCourseModal(event, force = false, restoreFocus = true) {
         if (event && event.target !== event.currentTarget) return;
         if (isSavingAdminCourse && !force) return;
@@ -2252,7 +2455,7 @@
         document.getElementById('cancelEditBtn').style.display = 'inline-block';
     }
 
-    async function deleteCourse(courseId, modalStatus = null) {
+    async function deleteCourse(courseId, modalStatus = null, closeAdminModalAfterDelete = false) {
         const confirmation = modalStatus === 'draft'
             ? '確定要刪除這筆預覽課程嗎？'
             : modalStatus === 'requested'
@@ -2270,6 +2473,7 @@
             return;
         }
         if (modalStatus) closeCourseSubmitModal();
+        if (closeAdminModalAfterDelete) closeAdminCourseModal(null, false, false);
         await refreshAllViews();
     }
 

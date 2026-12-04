@@ -192,6 +192,15 @@ def ensure_teacher_time_available(
             )
         )
 
+def create_schedule_notification(cur, teacher_id: int, course_id: int, course_name: str):
+    cur.execute(
+        """
+        INSERT INTO schedule_notifications (teacher_id, course_id, course_name)
+        VALUES (%s, %s, %s)
+        """,
+        (teacher_id, course_id, course_name)
+    )
+
 class CourseCreate(BaseModel):
     course_name: str
     teacher_id: int
@@ -288,6 +297,54 @@ def get_all_courses(current_user: dict = Depends(get_current_schedule_user)):
                 )
             return cur.fetchall()
 
+@router.get("/notifications")
+def get_schedule_notifications(current_user: dict = Depends(get_current_schedule_user)):
+    if current_user["role"] != "teacher":
+        raise HTTPException(status_code=403, detail="只有教師可以查看排課通知")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT notification_id, course_name, created_at, read_at
+                FROM schedule_notifications
+                WHERE teacher_id = %s
+                ORDER BY created_at DESC, notification_id DESC
+                LIMIT 50
+                """,
+                (current_user["user_id"],)
+            )
+            notifications = cur.fetchall()
+            cur.execute(
+                """
+                SELECT COUNT(*) AS unread_count
+                FROM schedule_notifications
+                WHERE teacher_id = %s AND read_at IS NULL
+                """,
+                (current_user["user_id"],)
+            )
+            unread_count = cur.fetchone()["unread_count"]
+            return {"notifications": notifications, "unread_count": unread_count}
+
+@router.post("/notifications/read")
+def mark_schedule_notifications_read(current_user: dict = Depends(get_current_schedule_user)):
+    if current_user["role"] != "teacher":
+        raise HTTPException(status_code=403, detail="只有教師可以更新排課通知")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE schedule_notifications
+                SET read_at = CURRENT_TIMESTAMP
+                WHERE teacher_id = %s AND read_at IS NULL
+                """,
+                (current_user["user_id"],)
+            )
+            updated_count = cur.rowcount
+            conn.commit()
+    return {"updated_count": updated_count}
+
 # 新增排課
 @router.post("/courses")
 def create_course(data: CourseCreate, current_user: dict = Depends(get_current_schedule_user)):
@@ -320,6 +377,8 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
                 (data.course_name, data.teacher_id, data.room_id, data.day_of_week, data.start_time, data.end_time, schedule_status)
             )
             new_id = cur.fetchone()["course_id"]
+            if current_user["role"] == "admin" and schedule_status == "assigned":
+                create_schedule_notification(cur, data.teacher_id, new_id, data.course_name)
             conn.commit()
 
     return {"message": "排課新增成功", "course_id": new_id}
@@ -390,9 +449,10 @@ def update_course(
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT teacher_id, day_of_week, start_time, end_time, schedule_status
+                SELECT course_name, teacher_id, day_of_week, start_time, end_time, schedule_status
                 FROM courses
                 WHERE course_id = %s
+                FOR UPDATE
                 """,
                 (course_id,)
             )
@@ -450,6 +510,20 @@ def update_course(
                 values
             )
             updated = cur.fetchone()
+            if (
+                current_user["role"] == "admin"
+                and fields.get("schedule_status", course["schedule_status"]) == "assigned"
+                and (
+                    course["schedule_status"] != "assigned"
+                    or teacher_id != course["teacher_id"]
+                )
+            ):
+                create_schedule_notification(
+                    cur,
+                    teacher_id,
+                    course_id,
+                    fields.get("course_name", course["course_name"])
+                )
             conn.commit()
 
     if not updated:

@@ -70,6 +70,17 @@ CREATE TABLE courses (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE schedule_notifications (
+    notification_id SERIAL PRIMARY KEY,
+    teacher_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    course_id INT NOT NULL,
+    course_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMP
+);
+CREATE INDEX idx_schedule_notifications_teacher_created
+    ON schedule_notifications (teacher_id, created_at DESC);
+
 -- ==========================================
 -- 預設測試資料 (讓三個模組開工就能直接測試)
 -- ==========================================
