@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帳號審核 - 管院空間與排課系統</title>
+    <style>
+        :root {
+            --bg-cream: #FFF8E1;
+            --accent-pink: #F8BBD0;
+            --accent-pink-dark: #EC407A;
+            --text-dark: #4A3B32;
+            --card-bg: #FFFFFF;
+            --border-soft: #F3E5AB;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg-cream);
+            color: var(--text-dark);
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 15px 30px;
+            background: var(--accent-pink);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+
+        header h1 { margin: 0; font-size: 1.25rem; }
+        .nav-group, .user-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .nav-link {
+            padding: 8px 14px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.7);
+            color: var(--text-dark);
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .nav-link:hover { background: white; }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: white;
+            color: var(--accent-pink-dark);
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        button {
+            padding: 9px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--accent-pink-dark);
+            color: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        button:hover { opacity: 0.88; }
+        button:disabled { cursor: wait; opacity: 0.6; }
+        button.btn-secondary { background: #8D6E63; }
+        button.btn-danger { background: #E53935; }
+        button.btn-approve { background: #43A047; }
+
+        main {
+            max-width: 900px;
+            margin: 32px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            padding: 24px;
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            background: var(--card-bg);
+            box-shadow: 0 4px 12px rgba(74, 59, 50, 0.06);
+        }
+
+        .card h2 {
+            margin: 0 0 8px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--accent-pink);
+            font-size: 1.2rem;
+        }
+
+        #pendingCount { margin: 0 0 16px; color: #76675F; }
+        #pageMessage { min-height: 1.4em; color: #B71C1C; }
+        .empty-message { color: #76675F; }
+
+        .account-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 14px;
+            border: 1px solid #EEE;
+            border-radius: 10px;
+        }
+
+        .account-item + .account-item { margin-top: 10px; }
+        .account-item h3 { margin: 0 0 6px; font-size: 1rem; }
+        .account-item p { margin: 0; color: #76675F; font-size: 0.9rem; }
+        .account-actions { display: flex; flex-shrink: 0; gap: 8px; }
+
+        @media (max-width: 600px) {
+            header { padding: 14px 18px; }
+            header h1 { width: 100%; }
+            main { margin: 20px auto; padding: 0 14px; }
+            .card { padding: 18px; }
+            .account-item { align-items: flex-start; flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="nav-group">
+            <a class="nav-link" href="/rooms">管院空間查詢</a>
+            <a class="nav-link" href="/bookings">空間/物品預約借用</a>
+            <a class="nav-link" href="/">學期課程排課</a>
+        </div>
+        <h1>暨大管理學院課務系統</h1>
+        <div class="user-bar">
+            <span id="currentUserDisplay"></span>
+            <span class="badge">系統管理員</span>
+            <button type="button" class="btn-secondary" onclick="handleLogout()">登出</button>
+        </div>
+    </header>
+
+    <main id="accountReviewPage" hidden>
+        <section class="card" aria-labelledby="pageTitle">
+            <h2 id="pageTitle">👤 待審核帳號申請</h2>
+            <p id="pendingCount" aria-live="polite">正在載入申請…</p>
+            <p id="pageMessage" role="status"></p>
+            <div id="pendingUsersContainer" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8001/api';
+
+        function getCurrentUser() {
+            try {
+                return JSON.parse(localStorage.getItem('se_user'));
+            } catch {
+                return null;
+            }
+        }
+
+        function getAuthHeaders(includeJsonContentType = false) {
+            const headers = {};
+            const token = localStorage.getItem('se_token');
+            if (token) headers.Authorization = `Bearer ${token}`;
+            if (includeJsonContentType) headers['Content-Type'] = 'application/json';
+            return headers;
+        }
+
+        async function getErrorMessage(response) {
+            try {
+                const error = await response.json();
+                return error.detail || `HTTP ${response.status}`;
+            } catch {
+                return `HTTP ${response.status}`;
+            }
+        }
+
+        function renderPendingUsers(pendingUsers) {
+            const container = document.getElementById('pendingUsersContainer');
+            const count = document.getElementById('pendingCount');
+            container.replaceChildren();
+            count.textContent = `目前有 ${pendingUsers.length} 筆待審核申請`;
+
+            if (pendingUsers.length === 0) {
+                const emptyMessage = document.createElement('p');
+                emptyMessage.className = 'empty-message';
+                emptyMessage.textContent = '目前無待審核的註冊帳號。';
+                container.appendChild(emptyMessage);
+                return;
+            }
+
+            for (const user of pendingUsers) {
+                const item = document.createElement('article');
+                item.className = 'account-item';
+
+                const details = document.createElement('div');
+                const name = document.createElement('h3');
+                name.textContent = `${user.full_name} (${user.username})`;
+                const description = document.createElement('p');
+                const role = user.role === 'teacher' ? '授課老師' : '學生';
+                description.textContent = `身分：${role} ｜ ${user.email}`;
+                details.append(name, description);
+
+                const actions = document.createElement('div');
+                actions.className = 'account-actions';
+                const approveButton = document.createElement('button');
+                approveButton.type = 'button';
+                approveButton.className = 'btn-approve';
+                approveButton.textContent = '通過';
+                approveButton.addEventListener('click', () =>
+                    reviewUser(user.user_id, 'approved', actions)
+                );
+                const rejectButton = document.createElement('button');
+                rejectButton.type = 'button';
+                rejectButton.className = 'btn-danger';
+                rejectButton.textContent = '退件';
+                rejectButton.addEventListener('click', () =>
+                    reviewUser(user.user_id, 'rejected', actions)
+                );
+                actions.append(approveButton, rejectButton);
+                item.append(details, actions);
+                container.appendChild(item);
+            }
+        }
+
+        async function loadPendingUsers() {
+            const count = document.getElementById('pendingCount');
+            const message = document.getElementById('pageMessage');
+            count.textContent = '正在載入申請…';
+            message.textContent = '';
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/pending-users`, {
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const pendingUsers = await response.json();
+                if (!Array.isArray(pendingUsers)) {
+                    throw new Error('申請資料格式不正確。');
+                }
+                renderPendingUsers(pendingUsers);
+            } catch (error) {
+                count.textContent = '';
+                message.textContent = `讀取待審核帳號失敗：${error.message}`;
+            }
+        }
+
+        async function reviewUser(userId, accountStatus, actions) {
+            const buttons = actions.querySelectorAll('button');
+            buttons.forEach(button => { button.disabled = true; });
+            const message = document.getElementById('pageMessage');
+            message.textContent = '';
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/users/${userId}/review`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({ account_status: accountStatus })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                await response.json();
+                await loadPendingUsers();
+            } catch (error) {
+                message.textContent = `更新帳號審核狀態失敗：${error.message}`;
+                buttons.forEach(button => { button.disabled = false; });
+            }
+        }
+
+        async function handleLogout() {
+            const token = localStorage.getItem('se_token');
+            if (token) {
+                try {
+                    const response = await fetch(`${API_BASE}/auth/logout`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    if (!response.ok) {
+                        throw new Error(await getErrorMessage(response));
+                    }
+                } catch (error) {
+                    console.error('登出伺服器工作階段失敗：', error);
+                }
+            }
+            localStorage.removeItem('se_user');
+            localStorage.removeItem('se_token');
+            window.location.replace('/');
+        }
+
+        const currentUser = getCurrentUser();
+        if (!currentUser || !localStorage.getItem('se_token') || currentUser.role !== 'admin') {
+            window.location.replace('/');
+        } else {
+            document.getElementById('currentUserDisplay').textContent =
+                `您好，${currentUser.full_name}`;
+            document.getElementById('accountReviewPage').hidden = false;
+            loadPendingUsers();
+        }
+    </script>
+</body>
+</html>

@@ -246,6 +246,17 @@
             align-items: center;
         }
 
+        .account-review-button {
+            align-self: flex-start;
+            margin-bottom: 20px;
+            padding: 11px 16px;
+            border-radius: 8px;
+            background: var(--accent-pink-dark);
+            color: white;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
         .course-info h4 { margin: 0 0 4px 0; color: var(--text-dark); }
         .course-info p { margin: 0; font-size: 0.85rem; color: #666; }
 
@@ -323,6 +334,29 @@
         .course-edit-dialog > p { color: #2877C8; font-size: 0.9rem; }
         .course-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         .course-edit-actions button { flex: 1 1 110px; padding: 10px 8px; white-space: nowrap; }
+        .booking-dialog { width: min(520px, 100%); }
+        .booking-dialog textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px;
+            border: 1px solid #DDD;
+            border-radius: 8px;
+            font: inherit;
+            resize: vertical;
+        }
+        .booking-dialog input[readonly] { background: #F7F5F2; color: #76675F; }
+        .booking-items-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid #EEE;
+            border-radius: 10px;
+            background: #FFFEFC;
+        }
+        .booking-items-grid label { display: flex; align-items: center; gap: 7px; }
+        .booking-items-grid input { width: auto; }
+        .booking-message { min-height: 1.4em; color: #B71C1C; font-size: 0.9rem; }
         .notice-dialog { text-align: center; }
         .notice-message {
             max-height: 60vh;
@@ -366,6 +400,44 @@
             background: white;
             padding: 10px;
             border-radius: 12px;
+        }
+
+        .calendar-toolbar {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .calendar-navigation {
+            grid-column: 2;
+            justify-self: center;
+            display: flex;
+            gap: 6px;
+        }
+
+        .calendar-navigation button {
+            padding: 7px 10px;
+            font-size: 0.85rem;
+        }
+
+        #calendarWeekTitle {
+            grid-column: 3;
+            justify-self: end;
+            margin: 0;
+            font-size: 1.05rem;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .calendar-toolbar {
+                display: flex;
+                align-items: center;
+                flex-direction: column;
+            }
+
+            #calendarWeekTitle { text-align: center; }
         }
 
         .fc-col-header-cell-cushion {
@@ -516,8 +588,6 @@
                         <option value="3" selected>星期三 (Wednesday)</option>
                         <option value="4">星期四 (Thursday)</option>
                         <option value="5">星期五 (Friday)</option>
-                        <option value="6">星期六 (Saturday)</option>
-                        <option value="7">星期日 (Sunday)</option>
                     </select>
                 </div>
 
@@ -532,14 +602,6 @@
                     </div>
                 </div>
 
-                <div class="form-group" id="statusSelectGroup" style="display:none;">
-                    <label>排課狀態</label>
-                    <select id="scheduleStatus">
-                        <option value="assigned" selected>管理員指派 (assigned)</option>
-                        <option value="requested">教師申請待排課 (requested)</option>
-                    </select>
-                </div>
-
                 <div style="display:flex; gap:8px; margin-top:14px;">
                     <button type="submit" style="flex:1;" id="submitBtn">送出排課</button>
                     <button type="button" class="btn-secondary" id="cancelEditBtn" style="display:none;" onclick="resetForm()">取消修改</button>
@@ -552,9 +614,16 @@
             <div id="courseListContainer"></div>
         </div>
 
-        <div class="card" id="userApprovalCard" style="display:none;">
-            <h2>👤 待審核帳號申請（管理員）</h2>
-            <div id="pendingUsersContainer"></div>
+        <a id="userApprovalButton" class="account-review-button" href="/account-review" style="display:none;">👤 帳號審核</a>
+
+        <div class="card" id="courseEquipmentReviewCard" style="display:none;">
+            <h2>🧰 課程物品申請審核</h2>
+            <div id="courseEquipmentReviewList" aria-live="polite"></div>
+        </div>
+
+        <div class="card" id="courseEquipmentHistoryCard" style="display:none;">
+            <h2>🧰 課程物品申請狀態</h2>
+            <div id="courseEquipmentHistoryList" aria-live="polite"></div>
         </div>
     </div>
 
@@ -604,7 +673,15 @@
                 <span><i class="schedule-status-dot" style="background:#42A5F5;"></i>教師預覽（未送出）</span>
                 <span><i class="schedule-status-dot" style="background:#FB8C00;"></i>教師已申請（待管理員排課）</span>
                 <span><i class="schedule-status-dot" style="background:#EC407A;"></i>管理員已指派</span>
-                <span>教師點擊預覽可送出申請；點擊其他課程可修改</span>
+                <span>教師可拖曳預覽課程；待指派申請只能取消</span>
+            </div>
+            <div class="calendar-toolbar">
+                <div class="calendar-navigation" aria-label="週課表日期切換">
+                    <button type="button" class="btn-secondary" onclick="changeCalendarWeek(-1)" aria-label="上一週">上一週</button>
+                    <button type="button" class="btn-secondary" onclick="goToCurrentCalendarWeek()">本週</button>
+                    <button type="button" class="btn-secondary" onclick="changeCalendarWeek(1)" aria-label="下一週">下一週</button>
+                </div>
+                <h3 id="calendarWeekTitle" aria-live="polite"></h3>
             </div>
             <div id="calendar"></div>
         </div>
@@ -645,8 +722,6 @@
                     <option value="3">星期三 (Wednesday)</option>
                     <option value="4">星期四 (Thursday)</option>
                     <option value="5">星期五 (Friday)</option>
-                    <option value="6">星期六 (Saturday)</option>
-                    <option value="7">星期日 (Sunday)</option>
                 </select>
             </div>
             <div class="time-row">
@@ -700,8 +775,6 @@
                     <option value="3">星期三 (Wednesday)</option>
                     <option value="4">星期四 (Thursday)</option>
                     <option value="5">星期五 (Friday)</option>
-                    <option value="6">星期六 (Saturday)</option>
-                    <option value="7">星期日 (Sunday)</option>
                 </select>
             </div>
             <div class="time-row">
@@ -729,6 +802,60 @@
         <div class="notice-actions">
             <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
         </div>
+    </section>
+</div>
+
+<div id="courseMoveConfirmModal" class="course-submit-modal" aria-hidden="true" onclick="resolveCourseMoveConfirmation(false, event)">
+    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="courseMoveConfirmTitle" aria-describedby="courseMoveConfirmMessage" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseMoveConfirmTitle">確認調整課程時間</h2>
+        <p id="courseMoveConfirmMessage" class="notice-message"></p>
+        <div class="course-submit-actions">
+            <button type="button" class="btn-secondary" onclick="resolveCourseMoveConfirmation(false)">取消</button>
+            <button type="button" onclick="resolveCourseMoveConfirmation(true)">確認移動</button>
+        </div>
+    </section>
+</div>
+
+<div id="courseBookingModal" class="course-submit-modal" aria-hidden="true" onclick="closeCourseBookingModal(event)">
+    <section class="course-submit-dialog course-edit-dialog booking-dialog" role="dialog" aria-modal="true" aria-labelledby="courseBookingTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseBookingTitle">🧰 申請借用課程物品</h2>
+        <p>申請借用此堂課使用的物品，不會另外預約教室，送出後由管理員審核。</p>
+        <form id="courseBookingForm" onsubmit="submitCourseBooking(event)">
+            <input type="hidden" id="courseBookingCourseId">
+            <input type="hidden" id="courseBookingRoomId">
+            <div class="form-group">
+                <label for="courseBookingRoomName">上課教室</label>
+                <input type="text" id="courseBookingRoomName" readonly required>
+            </div>
+            <div class="form-group">
+                <label for="courseBookingDate">借用日期</label>
+                <input type="date" id="courseBookingDate" readonly required>
+            </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="courseBookingStart">開始時間</label>
+                    <input type="time" id="courseBookingStart" readonly required>
+                </div>
+                <div class="form-group">
+                    <label for="courseBookingEnd">結束時間</label>
+                    <input type="time" id="courseBookingEnd" readonly required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>借用物品（可複選）</label>
+                <div class="booking-items-grid" id="courseBookingItems" aria-live="polite"></div>
+                <input type="text" id="courseBookingCustomItems" placeholder="其他補充物品（選填，可用逗號分隔）" style="margin-top:8px;">
+            </div>
+            <div class="form-group">
+                <label for="courseBookingPurpose">借用事由</label>
+                <textarea id="courseBookingPurpose" rows="3" maxlength="255" placeholder="例如：課程教學使用" required></textarea>
+            </div>
+            <p id="courseBookingMessage" class="booking-message" role="status" aria-live="polite"></p>
+            <div class="course-edit-actions">
+                <button type="button" class="btn-secondary" onclick="closeCourseBookingModal()">取消</button>
+                <button type="submit" id="courseBookingSubmitButton" disabled>送出物品申請</button>
+            </div>
+        </form>
     </section>
 </div>
 
@@ -782,6 +909,36 @@
             noticeReturnFocusElement.focus();
         }
         noticeReturnFocusElement = null;
+    }
+
+    let courseMoveConfirmationResolver = null;
+
+    function showCourseMoveConfirmation(message) {
+        const modal = document.getElementById('courseMoveConfirmModal');
+        if (modal.classList.contains('is-open')) {
+            return Promise.resolve(false);
+        }
+
+        document.getElementById('courseMoveConfirmMessage').textContent = message;
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        modal.querySelector('.btn-secondary').focus();
+        return new Promise(resolve => {
+            courseMoveConfirmationResolver = resolve;
+        });
+    }
+
+    function resolveCourseMoveConfirmation(confirmed, event) {
+        if (event && event.target !== event.currentTarget) return;
+
+        const modal = document.getElementById('courseMoveConfirmModal');
+        if (!modal.classList.contains('is-open')) return;
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        const resolve = courseMoveConfirmationResolver;
+        courseMoveConfirmationResolver = null;
+        resolve?.(confirmed);
     }
 
     window.alert = showCenteredNotice;
@@ -864,16 +1021,6 @@
         }
         roomSelect.value = roomValue;
     }
-
-    const ANCHOR_DATES = {
-        1: '2026-11-16',
-        2: '2026-11-17',
-        3: '2026-11-18',
-        4: '2026-11-19',
-        5: '2026-11-20',
-        6: '2026-11-21',
-        7: '2026-11-22'
-    };
 
     // 從後端 PostgreSQL 載入的快取資料
     let dbRooms = [];
@@ -1210,10 +1357,11 @@
 
         if (user.role === 'admin') {
             document.getElementById('teacherSelectGroup').style.display = 'block';
-            document.getElementById('statusSelectGroup').style.display = 'block';
             document.getElementById('adminScheduleFilterCard').style.display = 'block';
             document.getElementById('conflictSection').style.display = 'block';
-            document.getElementById('userApprovalCard').style.display = 'block';
+            document.getElementById('courseEquipmentReviewCard').style.display = 'block';
+            document.getElementById('courseEquipmentHistoryCard').style.display = 'none';
+            document.getElementById('userApprovalButton').style.display = 'inline-flex';
             document.getElementById('listTitle').textContent = '📋 所有老師課程總表（管理員）';
             document.getElementById('dragHint').textContent = '💡 點擊課程可修改；拖曳可調整星期與時段';
             document.getElementById('submitBtn').textContent = '新增並指派課程';
@@ -1225,17 +1373,18 @@
             ).join('');
         } else {
             document.getElementById('teacherSelectGroup').style.display = 'none';
-            document.getElementById('statusSelectGroup').style.display = 'none';
             document.getElementById('adminScheduleFilterCard').style.display = 'none';
             document.getElementById('conflictSection').style.display = 'none';
-            document.getElementById('userApprovalCard').style.display = 'none';
+            document.getElementById('courseEquipmentReviewCard').style.display = 'none';
+            document.getElementById('courseEquipmentHistoryCard').style.display = 'block';
+            document.getElementById('userApprovalButton').style.display = 'none';
             document.getElementById('listTitle').textContent = '📋 我的排課清單';
-            document.getElementById('dragHint').textContent = '🔒 可拖曳未指派課程；點擊預覽送審，待指派申請可修改或刪除';
+            document.getElementById('dragHint').textContent = '🔒 僅預覽課程可拖曳；待指派申請只能取消';
             document.getElementById('teacherDraftHint').style.display = 'block';
             document.getElementById('submitBtn').textContent = '加入預覽';
         }
 
-        await refreshAllViews(true);
+        await refreshAllViews();
         if (user.role === 'teacher' && getCurrentUser()?.user_id === user.user_id) {
             await refreshTeacherNotifications();
             if (getCurrentUser()?.user_id === user.user_id) {
@@ -1400,7 +1549,7 @@
             : courses.filter(course => course.teacher_id === user.user_id);
     }
 
-    async function refreshAllViews(loadPendingUsers = false) {
+    async function refreshAllViews() {
         const user = getCurrentUser();
         if (!user) return;
 
@@ -1436,42 +1585,143 @@
         }
 
         renderCourseList(dbCourses, user);
-        if (user.role === 'admin' && loadPendingUsers) {
-            const pendingRes = await fetch(`${API_BASE}/auth/pending-users`);
-            const pendingList = await pendingRes.json();
-            renderPendingUsers(pendingList);
-        }
         renderScheduleView(dbCourses, user);
+        await refreshCourseEquipmentRequests(user);
     }
 
-    function renderPendingUsers(pendingList) {
-        const container = document.getElementById('pendingUsersContainer');
-        if (!pendingList || pendingList.length === 0) {
-            container.innerHTML = '<p style="color:#888; font-size:0.9rem;">目前無待審核的註冊帳號。</p>';
+    function renderCourseEquipmentRequests(container, requests, isAdmin) {
+        container.replaceChildren();
+        if (requests.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'notification-empty';
+            emptyMessage.textContent = isAdmin ? '目前沒有待審核的課程物品申請。' : '目前沒有課程物品申請紀錄。';
+            container.appendChild(emptyMessage);
             return;
         }
 
-        container.innerHTML = pendingList.map(u => `
-            <div class="course-item">
-                <div class="course-info">
-                    <h4>${u.full_name} (${u.username})</h4>
-                    <p>身分：${u.role === 'teacher' ? '授課老師' : '學生'} ｜ ${u.email}</p>
-                </div>
-                <div style="display:flex; gap:6px;">
-                    <button class="btn-approve" onclick="reviewUser(${u.user_id}, 'approved')">通過</button>
-                    <button class="btn-danger" onclick="reviewUser(${u.user_id}, 'rejected')">退件</button>
-                </div>
-            </div>
-        `).join('');
+        requests.forEach(request => {
+            const item = document.createElement('article');
+            item.className = 'notification-item';
+
+            const heading = document.createElement('strong');
+            heading.textContent = `${request.course_name}｜${request.booking_date}`;
+            item.appendChild(heading);
+
+            const details = document.createElement('p');
+            details.textContent =
+                `${isAdmin ? `${request.teacher_name}｜` : ''}${request.room_code}｜${request.start_time}–${request.end_time}`;
+            item.appendChild(details);
+
+            const borrowedItems = document.createElement('p');
+            borrowedItems.textContent = `物品：${(request.borrowed_items || []).join('、')}`;
+            item.appendChild(borrowedItems);
+
+            const purpose = document.createElement('p');
+            purpose.textContent = `事由：${request.purpose}`;
+            item.appendChild(purpose);
+
+            if (isAdmin) {
+                const actions = document.createElement('div');
+                actions.style.display = 'flex';
+                actions.style.gap = '8px';
+                const approveButton = document.createElement('button');
+                approveButton.type = 'button';
+                approveButton.textContent = '核准';
+                approveButton.addEventListener('click', () =>
+                    reviewCourseEquipmentRequest(request.request_id, 'approved')
+                );
+                const rejectButton = document.createElement('button');
+                rejectButton.type = 'button';
+                rejectButton.className = 'btn-secondary';
+                rejectButton.textContent = '退件';
+                rejectButton.addEventListener('click', () =>
+                    reviewCourseEquipmentRequest(request.request_id, 'rejected')
+                );
+                actions.append(approveButton, rejectButton);
+                item.appendChild(actions);
+            } else {
+                const status = document.createElement('p');
+                const statusLabels = {
+                    pending: '審核中',
+                    approved: '已核准',
+                    rejected: '未核准'
+                };
+                status.textContent = `狀態：${statusLabels[request.review_status] || request.review_status}`;
+                if (request.review_comment) {
+                    const comment = document.createElement('span');
+                    comment.textContent = `｜審核意見：${request.review_comment}`;
+                    status.appendChild(comment);
+                }
+                item.appendChild(status);
+            }
+
+            container.appendChild(item);
+        });
     }
 
-    async function reviewUser(userId, newStatus) {
-        await fetch(`${API_BASE}/auth/users/${userId}/review`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ account_status: newStatus })
-        });
-        await initPage(getCurrentUser());
+    async function refreshCourseEquipmentRequests(user) {
+        const isAdmin = user.role === 'admin';
+        const container = document.getElementById(
+            isAdmin ? 'courseEquipmentReviewList' : 'courseEquipmentHistoryList'
+        );
+        const endpoint = isAdmin
+            ? `${API_BASE}/schedules/equipment-requests/pending`
+            : `${API_BASE}/schedules/equipment-requests/mine`;
+
+        try {
+            const response = await fetch(endpoint, { headers: getScheduleAuthHeaders() });
+            if (response.status === 401) {
+                await handleLogout();
+                return;
+            }
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.detail || `讀取課程物品申請失敗（HTTP ${response.status}）`);
+            }
+            if (!Array.isArray(result)) {
+                throw new Error('課程物品申請資料格式不正確。');
+            }
+            renderCourseEquipmentRequests(container, result, isAdmin);
+        } catch (error) {
+            container.textContent = `讀取課程物品申請失敗：${error.message}`;
+        }
+    }
+
+    async function reviewCourseEquipmentRequest(requestId, reviewStatus) {
+        const actionLabel = reviewStatus === 'approved' ? '核准' : '退件';
+        if (!confirm(`確定要${actionLabel}這筆課程物品申請嗎？`)) return;
+        let reviewComment = '';
+        if (reviewStatus === 'rejected') {
+            const comment = prompt('請輸入退件原因（選填）：');
+            if (comment === null) return;
+            reviewComment = comment.trim();
+        }
+
+        try {
+            const response = await fetch(
+                `${API_BASE}/schedules/equipment-requests/${requestId}/review`,
+                {
+                    method: 'PUT',
+                    headers: getScheduleAuthHeaders(true),
+                    body: JSON.stringify({
+                        review_status: reviewStatus,
+                        review_comment: reviewComment
+                    })
+                }
+            );
+            const result = await response.json();
+            if (response.status === 401) {
+                await handleLogout();
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(result.detail || `申請審核失敗（HTTP ${response.status}）`);
+            }
+            const user = getCurrentUser();
+            if (user) await refreshCourseEquipmentRequests(user);
+        } catch (error) {
+            alert(error.message);
+        }
     }
 
     function renderCourseList(courses, user) {
@@ -1508,6 +1758,31 @@
                 </div>
             `;
         }).join('');
+    }
+
+    function getRoomConflictCourseIds(courses) {
+        const groups = new Map();
+        const conflictCourseIds = new Set();
+
+        for (const course of courses) {
+            if (course.room_id === null) continue;
+
+            const key = `${course.day_of_week}:${course.room_id}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(course);
+        }
+
+        for (const group of groups.values()) {
+            group.sort((a, b) => a.start_time.localeCompare(b.start_time));
+            for (let i = 0; i < group.length; i++) {
+                for (let j = i + 1; j < group.length && group[j].start_time < group[i].end_time; j++) {
+                    conflictCourseIds.add(group[i].course_id);
+                    conflictCourseIds.add(group[j].course_id);
+                }
+            }
+        }
+
+        return conflictCourseIds;
     }
 
     function renderConflictList(courses, filterType = null) {
@@ -1655,16 +1930,38 @@
         return nearestStart;
     }
 
+    function changeCalendarWeek(offset) {
+        if (calendarInstance) calendarInstance.incrementDate({ weeks: offset });
+    }
+
+    function goToCurrentCalendarWeek() {
+        if (calendarInstance) calendarInstance.today();
+    }
+
+    function updateCalendarWeekTitle(dateInfo) {
+        const start = dateInfo.start;
+        const lastDay = new Date(dateInfo.end);
+        lastDay.setDate(lastDay.getDate() - 1);
+        const formatDate = date => new Intl.DateTimeFormat('zh-TW', {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric'
+        }).format(date);
+        document.getElementById('calendarWeekTitle').textContent =
+            `${formatDate(start)}－${formatDate(lastDay)}`;
+    }
+
     function renderCalendar(courses, user) {
         const calendarEl = document.getElementById('calendar');
         const isAdmin = user.role === 'admin';
         const roomById = new Map(dbRooms.map(room => [room.room_id, room]));
         const teacherById = new Map(dbTeachers.map(teacher => [teacher.user_id, teacher]));
+        const roomConflictCourseIds = getRoomConflictCourseIds(dbCourses);
 
         const events = courses.map(c => {
             const room = roomById.get(c.room_id);
             const teacher = teacherById.get(c.teacher_id);
-            const anchorDate = ANCHOR_DATES[c.day_of_week];
+            const hasRoomConflict = roomConflictCourseIds.has(c.course_id);
             const statusLabel = {
                 draft: '預覽',
                 requested: '待指派',
@@ -1678,11 +1975,12 @@
             return {
                 id: String(c.course_id),
                 title: `[${statusLabel}] [${room?.room_code || '未定'}] ${c.course_name} (${teacher?.full_name || ''})`,
-                start: `${anchorDate}T${c.start_time}`,
-                end: `${anchorDate}T${c.end_time}`,
-                backgroundColor: statusColor,
-                borderColor: 'transparent',
-                editable: isAdmin || c.schedule_status !== 'assigned'
+                daysOfWeek: [c.day_of_week % 7],
+                startTime: c.start_time,
+                endTime: c.end_time,
+                backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
+                borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
+                editable: isAdmin || c.schedule_status === 'draft'
             };
         });
 
@@ -1695,11 +1993,15 @@
 
         calendarInstance = new FullCalendar.Calendar(calendarEl, {
             initialView: 'timeGridWeek',
-            initialDate: '2026-11-16',
+            initialDate: new Date(),
             firstDay: 1,
             hiddenDays: [0, 6],
             headerToolbar: false,
-            dayHeaderContent: arg => ['日', '一', '二', '三', '四', '五', '六'][arg.date.getDay()],
+            dayHeaderContent: arg => {
+                const date = arg.date;
+                const weekday = ['日', '一', '二', '三', '四', '五', '六'][date.getDay()];
+                return { html: `${date.getMonth() + 1}/${date.getDate()}<br>（週${weekday}）` };
+            },
             slotMinTime: '08:00:00',
             slotMaxTime: '22:30:00',
             slotDuration: '01:00:00',
@@ -1722,6 +2024,7 @@
                 info.el.dataset.scheduleBackgroundColor = info.event.backgroundColor;
                 info.el.dataset.scheduleBorderColor = info.event.borderColor;
             },
+            datesSet: updateCalendarWeekTitle,
             eventClick: handleCalendarEventClick,
             eventDrop: info => handleCalendarDragOrResize(info, true),
             eventResize: info => handleCalendarDragOrResize(info, false)
@@ -1751,12 +2054,187 @@
             return;
         }
         if (user.role === 'teacher' && course.schedule_status === 'assigned') {
-            alert('已指派課程不可由教師修改或刪除。');
+            openCourseBookingModal(course, info.event.start, info.el);
             return;
         }
 
         startEditCourse(courseId);
         document.getElementById('courseForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    let courseBookingReturnFocusElement = null;
+    let isSubmittingCourseBooking = false;
+
+    function formatCourseBookingDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    async function openCourseBookingModal(course, eventDate, returnFocusElement) {
+        if (document.getElementById('courseBookingModal').classList.contains('is-open')) return;
+        if (!eventDate) {
+            alert('無法取得課程日期，請重新載入課表後再試。');
+            return;
+        }
+
+        const room = dbRooms.find(item => String(item.room_id) === String(course.room_id));
+        if (!room) {
+            alert('此課程尚未指派有效教室，無法申請借用物品。');
+            return;
+        }
+
+        courseBookingReturnFocusElement = returnFocusElement;
+        document.getElementById('courseBookingForm').reset();
+        document.getElementById('courseBookingCourseId').value = String(course.course_id);
+        document.getElementById('courseBookingRoomId').value = String(course.room_id);
+        document.getElementById('courseBookingRoomName').value = `${room.room_code} - ${room.room_name}`;
+        document.getElementById('courseBookingDate').value = formatCourseBookingDate(eventDate);
+        document.getElementById('courseBookingStart').value = course.start_time.slice(0, 5);
+        document.getElementById('courseBookingEnd').value = course.end_time.slice(0, 5);
+        document.getElementById('courseBookingItems').replaceChildren(
+            document.createTextNode('正在載入可借用物品…')
+        );
+        document.getElementById('courseBookingMessage').textContent = '';
+        const submitButton = document.getElementById('courseBookingSubmitButton');
+        submitButton.disabled = true;
+
+        const modal = document.getElementById('courseBookingModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('courseBookingPurpose').focus();
+
+        try {
+            const response = await fetch(`${API_BASE}/schedules/equipment-items`, {
+                headers: getScheduleAuthHeaders()
+            });
+            if (response.status === 401) {
+                closeCourseBookingModal(null, false);
+                await handleLogout();
+                return;
+            }
+
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error(`讀取借用物品選項失敗（HTTP ${response.status}）`);
+            }
+            if (!response.ok) {
+                throw new Error(result.detail || `讀取借用物品選項失敗（HTTP ${response.status}）`);
+            }
+            if (!Array.isArray(result.items)) {
+                throw new Error('借用物品選項格式不正確。');
+            }
+
+            const itemsContainer = document.getElementById('courseBookingItems');
+            itemsContainer.replaceChildren();
+            result.items.forEach(item => {
+                const label = document.createElement('label');
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'courseBookingItem';
+                checkbox.value = item;
+                label.append(checkbox, document.createTextNode(item));
+                itemsContainer.appendChild(label);
+            });
+
+            if (result.items.length === 0) {
+                itemsContainer.textContent = '目前沒有可借用物品。';
+                document.getElementById('courseBookingMessage').textContent =
+                    '目前沒有可借用物品，請稍後再試。';
+                return;
+            }
+            submitButton.disabled = false;
+        } catch (error) {
+            document.getElementById('courseBookingItems').replaceChildren();
+            document.getElementById('courseBookingMessage').textContent =
+                `載入借用物品選項失敗：${error.message}`;
+        }
+    }
+
+    function closeCourseBookingModal(event, restoreFocus = true) {
+        if (event && event.target !== event.currentTarget) return;
+        if (isSubmittingCourseBooking) return;
+
+        const closedByBackdrop = Boolean(event && event.target === event.currentTarget);
+        const modal = document.getElementById('courseBookingModal');
+        if (!modal.classList.contains('is-open')) return;
+        blurFocusedDialogButton();
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        if (!closedByBackdrop && restoreFocus && courseBookingReturnFocusElement?.isConnected) {
+            courseBookingReturnFocusElement.focus();
+        }
+        courseBookingReturnFocusElement = null;
+    }
+
+    async function submitCourseBooking(event) {
+        event.preventDefault();
+        if (isSubmittingCourseBooking) return;
+
+        const message = document.getElementById('courseBookingMessage');
+        const selectedItems = Array.from(
+            document.querySelectorAll('input[name="courseBookingItem"]:checked')
+        ).map(input => input.value);
+        const customItems = document.getElementById('courseBookingCustomItems').value
+            .split(/[,，、]/)
+            .map(item => item.trim())
+            .filter(Boolean);
+        const borrowedItems = [...new Set([...selectedItems, ...customItems])];
+        if (borrowedItems.length === 0) {
+            message.textContent = '請至少選擇或輸入一項借用物品。';
+            return;
+        }
+
+        const payload = {
+            course_id: Number(document.getElementById('courseBookingCourseId').value),
+            booking_date: document.getElementById('courseBookingDate').value,
+            borrowed_items: borrowedItems,
+            purpose: document.getElementById('courseBookingPurpose').value.trim()
+        };
+        const submitButton = document.getElementById('courseBookingSubmitButton');
+        isSubmittingCourseBooking = true;
+        submitButton.disabled = true;
+        message.textContent = '';
+
+        try {
+            const response = await fetch(
+                `${API_BASE}/schedules/courses/${payload.course_id}/equipment-requests`,
+                {
+                    method: 'POST',
+                    headers: getScheduleAuthHeaders(true),
+                    body: JSON.stringify(payload)
+                }
+            );
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error(`送出預約申請失敗（HTTP ${response.status}）`);
+            }
+            if (response.status === 401) {
+                isSubmittingCourseBooking = false;
+                closeCourseBookingModal(null, false);
+                await handleLogout();
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(result.detail || `送出預約申請失敗（HTTP ${response.status}）`);
+            }
+
+            isSubmittingCourseBooking = false;
+            closeCourseBookingModal(null, false);
+            const user = getCurrentUser();
+            if (user) await refreshCourseEquipmentRequests(user);
+            showCenteredNotice(result.message || '課程物品申請已送出，請等待管理員審核。');
+        } catch (error) {
+            message.textContent = error.message;
+        } finally {
+            isSubmittingCourseBooking = false;
+            submitButton.disabled = false;
+        }
     }
 
     function restoreSelectedCalendarEvent() {
@@ -1786,6 +2264,13 @@
 
     async function handleCalendarDragOrResize(info, preservePeriodCount) {
         const courseId = Number(info.event.id);
+        const course = dbCourses.find(item => item.course_id === courseId);
+        const user = getCurrentUser();
+        if (user?.role === 'teacher' && course?.schedule_status !== 'draft') {
+            info.revert();
+            return;
+        }
+
         const startObj = info.event.start;
         const endObj = info.event.end;
         let snappedStart = snapToClassTime(startObj, true);
@@ -1836,6 +2321,18 @@
         const newDayOfWeek = jsDay === 0 ? 7 : jsDay;
         const newStart = snappedStart.toTimeString().slice(0, 8);
         const newEnd = snappedEnd.toTimeString().slice(0, 8);
+        if (user?.role === 'admin' &&
+            preservePeriodCount &&
+            course?.schedule_status === 'assigned' &&
+            (course.day_of_week !== newDayOfWeek ||
+                course.start_time !== newStart ||
+                course.end_time !== newEnd)) {
+            const confirmation = `確定要將已指派課程「${course.course_name}」移至${DAY_NAMES[newDayOfWeek]} ${newStart.slice(0, 5)}～${newEnd.slice(0, 5)}嗎？`;
+            if (!await showCourseMoveConfirmation(confirmation)) {
+                info.revert();
+                return;
+            }
+        }
 
         try {
             const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
@@ -1852,24 +2349,14 @@
                 throw new Error(error.detail || '儲存課程時間失敗');
             }
 
-            const course = dbCourses.find(item => item.course_id === courseId);
             if (course) {
                 course.day_of_week = newDayOfWeek;
                 course.start_time = newStart;
                 course.end_time = newEnd;
             }
-            info.event.setDates(snappedStart, snappedEnd);
 
-            const user = getCurrentUser();
             renderCourseList(dbCourses, user);
-            if (user.role === 'admin') {
-                const visibleCourses = activeScheduleFilter
-                    ? dbCourses.filter(item => activeScheduleFilter.type === 'room'
-                        ? item.room_id === activeScheduleFilter.value
-                        : dbTeachers.find(teacher => teacher.user_id === item.teacher_id)?.full_name === activeScheduleFilter.value)
-                    : dbCourses;
-                renderConflictList(visibleCourses, activeScheduleFilter?.type || null);
-            }
+            renderScheduleView(dbCourses, user);
         } catch (error) {
             info.revert();
             alert(`課程時間更新失敗：${error.message}`);
@@ -1903,18 +2390,20 @@
             isPreview ? '確認送出排課申請' : '待指派申請';
         document.getElementById('courseSubmitDescription').textContent = isPreview
             ? '確認後會將這筆課程申請送交管理員審核與排課；點擊視窗外空白處即可取消。'
-            : '這筆申請尚待管理員指派；你可以修改或刪除申請，點擊視窗外空白處即可取消。';
+            : '這筆申請尚待管理員指派，目前只能取消登記，無法修改或拖曳；點擊視窗外空白處即可關閉。';
         document.getElementById('courseActionDeleteButton').textContent =
             isPreview ? '刪除預覽' : isRequested ? '刪除申請' : '刪除課程';
         document.getElementById('courseActionEditButton').textContent =
             isPreview ? '修改預覽' : isRequested ? '修改申請' : '修改課程';
+        document.getElementById('courseActionEditButton').style.display =
+            isRequested ? 'none' : '';
         document.getElementById('confirmCourseSubmitButton').style.display =
             isPreview ? '' : 'none';
 
         const modal = document.getElementById('courseSubmitModal');
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
-        document.getElementById(isPreview ? 'confirmCourseSubmitButton' : 'courseActionEditButton').focus();
+        document.getElementById(isPreview ? 'confirmCourseSubmitButton' : 'courseActionDeleteButton').focus();
     }
 
     function closeCourseSubmitModal(event, restoreFocus = true) {
@@ -1937,8 +2426,16 @@
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
+            if (document.getElementById('courseMoveConfirmModal').classList.contains('is-open')) {
+                resolveCourseMoveConfirmation(false);
+                return;
+            }
             if (document.getElementById('noticeModal').classList.contains('is-open')) {
                 closeNoticeModal();
+                return;
+            }
+            if (document.getElementById('courseBookingModal').classList.contains('is-open')) {
+                closeCourseBookingModal();
                 return;
             }
             closeAdminCourseModal();
@@ -1949,7 +2446,7 @@
     document.addEventListener('click', handleScheduleBlankClick);
 
     function editCourseFromSubmitModal() {
-        if (pendingCourseSubmissionId === null) return;
+        if (pendingCourseSubmissionId === null || pendingCourseActionStatus !== 'draft') return;
         const course = dbCourses.find(item => item.course_id === pendingCourseSubmissionId);
         const returnFocusElement = courseSubmitReturnFocus;
         closeCourseSubmitModal(null, false);
@@ -1962,7 +2459,7 @@
     let isSavingCourseEdit = false;
 
     function openCourseEditModal(course, returnFocusElement) {
-        if (!course || !['draft', 'requested'].includes(course.schedule_status)) return;
+        if (!course || course.schedule_status !== 'draft') return;
 
         pendingCourseEditId = course.course_id;
         pendingCourseEditStatus = course.schedule_status;
@@ -2393,10 +2890,6 @@
             start_time: document.getElementById('startTime').value + ':00',
             end_time: document.getElementById('endTime').value + ':00'
         };
-        if (user.role === 'admin') {
-            payload.schedule_status = document.getElementById('scheduleStatus').value;
-        }
-
         if (payload.start_time >= payload.end_time) {
             alert('結束時間必須晚於開始時間！');
             return;
@@ -2425,6 +2918,10 @@
         const course = dbCourses.find(c => c.course_id === courseId);
         if (!course) return;
         const user = getCurrentUser();
+        if (user.role === 'teacher' && course.schedule_status === 'requested') {
+            alert('待指派申請不可修改，只能取消登記。');
+            return;
+        }
         if (user.role === 'teacher' && course.schedule_status === 'assigned') {
             alert('已指派課程不可由教師修改或刪除。');
             return;
@@ -2441,7 +2938,6 @@
 
         if (user.role === 'admin') {
             document.getElementById('teacherId').value = course.teacher_id;
-            document.getElementById('scheduleStatus').value = course.schedule_status;
         }
 
         document.getElementById('formTitle').textContent = '✏️ 修改排課資料';
@@ -2488,7 +2984,6 @@
         document.getElementById('formTitle').textContent = '➕ 登記 / 新增學期排課';
         const user = getCurrentUser();
         if (user?.role === 'admin') {
-            document.getElementById('scheduleStatus').value = 'assigned';
             document.getElementById('submitBtn').textContent = '新增並指派課程';
         } else {
             document.getElementById('submitBtn').textContent = '加入預覽';

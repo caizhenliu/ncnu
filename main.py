@@ -38,3 +38,7 @@ def serve_rooms_page():
 def serve_bookings_page():
     # 模組二：空間/物品預約借用（需登入）
     return FileResponse("bookings.html")
+
+@app.get("/account-review")
+def serve_account_review_page():
+    return FileResponse("account-review.html")
