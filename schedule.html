@@ -892,6 +892,8 @@
                 <span><i class="schedule-status-dot" style="background:#FB8C00;"></i>教師已申請（待管理員排課）</span>
                 <span><i class="schedule-status-dot" style="background:#EC407A;"></i>管理員已指派</span>
                 <span>已指派課程僅供查看；教師預覽課程可拖曳；待指派申請只能取消</span>
+                <span id="temporaryBookingApprovedLegend" style="display:none;"><i class="schedule-status-dot" style="background:#00897B;"></i>臨時教室借用（已核准）</span>
+                <span id="temporaryBookingPendingLegend" style="display:none;"><i class="schedule-status-dot" style="background:#FB8C00;"></i>臨時教室借用（待審核）</span>
             </div>
             <div class="calendar-toolbar">
                 <div class="calendar-navigation" aria-label="週課表日期切換">
@@ -1210,6 +1212,7 @@
     let dbDepartments = [];
     let dbTeachersByDepartment = {};
     let dbCourses = [];
+    let dbTemporaryRoomBookings = [];
     let calendarInstance = null;
     let selectedCalendarEventElement = null;
     let activeScheduleFilter = null;
@@ -1540,6 +1543,8 @@
         ).join('');
 
         if (user.role === 'admin') {
+            document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
+            document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
             document.getElementById('teacherSelectGroup').style.display = 'block';
             document.getElementById('adminScheduleFilterCard').style.display = 'block';
             document.getElementById('conflictSection').style.display = 'block';
@@ -1555,6 +1560,8 @@
                 `<option value="${t.user_id}">${t.full_name}</option>`
             ).join('');
         } else {
+            document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
+            document.getElementById('temporaryBookingPendingLegend').style.display = 'inline';
             document.getElementById('teacherSelectGroup').style.display = 'none';
             document.getElementById('adminScheduleFilterCard').style.display = 'none';
             document.getElementById('conflictSection').style.display = 'none';
@@ -1766,8 +1773,43 @@
             }
         }
 
+        if (!await loadTemporaryRoomBookings(user)) return;
         renderCourseList(dbCourses, user);
         renderScheduleView(dbCourses, user);
+    }
+
+    async function loadTemporaryRoomBookings(user) {
+        dbTemporaryRoomBookings = [];
+        if (user.role !== 'teacher') return true;
+
+        try {
+            const response = await fetch(`${API_BASE}/bookings/records`, {
+                headers: getScheduleAuthHeaders()
+            });
+            if (response.status === 401) {
+                await handleLogout();
+                alert('登入工作階段已失效，請重新登入。');
+                return false;
+            }
+            if (!response.ok) {
+                throw new Error(`讀取借用紀錄失敗（HTTP ${response.status}）`);
+            }
+
+            const records = await response.json();
+            if (!Array.isArray(records)) {
+                throw new Error('借用紀錄格式不正確。');
+            }
+            dbTemporaryRoomBookings = records.filter(record =>
+                record.record_type === 'booking' &&
+                Number(record.user_id) === Number(user.user_id) &&
+                record.review_status !== 'rejected'
+            );
+            return true;
+        } catch (error) {
+            dbTemporaryRoomBookings = [];
+            alert(`載入臨時教室借用提醒失敗：${error.message}`);
+            return true;
+        }
     }
 
     function renderCourseList(courses, user) {
@@ -2031,6 +2073,25 @@
                     (isAdmin || c.schedule_status === 'draft')
             };
         });
+        if (!isAdmin) {
+            events.push(...dbTemporaryRoomBookings.map(booking => {
+                const isApproved = booking.review_status === 'approved';
+                const itemLabel = Array.isArray(booking.borrowed_items) && booking.borrowed_items.length
+                    ? `（${booking.borrowed_items.join('、')}）`
+                    : '';
+                return {
+                    id: `room-booking-${booking.record_id}`,
+                    title: `${isApproved ? '【臨時教室借用】' : '【臨時教室借用待審】'} ${booking.room_code} ${booking.purpose}${itemLabel}`,
+                    start: `${booking.booking_date}T${booking.start_time}`,
+                    end: `${booking.booking_date}T${booking.end_time}`,
+                    backgroundColor: isApproved ? '#00897B' : '#FB8C00',
+                    borderColor: isApproved ? '#00796B' : '#F57C00',
+                    textColor: '#FFFFFF',
+                    editable: false,
+                    classNames: ['temporary-room-booking-reminder']
+                };
+            }));
+        }
 
         if (calendarInstance) {
             calendarInstance.removeAllEvents();
