@@ -227,10 +227,6 @@ class CourseEquipmentRequestCreate(BaseModel):
     borrowed_items: List[str]
     purpose: str = Field(..., min_length=1, max_length=255)
 
-class CourseEquipmentRequestReview(BaseModel):
-    review_status: str
-    review_comment: Optional[str] = Field(default=None, max_length=255)
-
 def get_current_schedule_user(authorization: Optional[str] = Header(default=None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="請先登入")
@@ -261,8 +257,29 @@ def ensure_course_equipment_requests_table(cur):
             review_comment TEXT,
             reviewed_by INT REFERENCES users(user_id),
             reviewed_at TIMESTAMP,
+            pickup_status VARCHAR(20) NOT NULL DEFAULT 'not_picked',
+            picked_up_at TIMESTAMP,
+            returned_at TIMESTAMP,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
+        """
+    )
+    cur.execute(
+        """
+        ALTER TABLE schedule_equipment_requests
+        ADD COLUMN IF NOT EXISTS pickup_status VARCHAR(20) NOT NULL DEFAULT 'not_picked'
+        """
+    )
+    cur.execute(
+        """
+        ALTER TABLE schedule_equipment_requests
+        ADD COLUMN IF NOT EXISTS picked_up_at TIMESTAMP
+        """
+    )
+    cur.execute(
+        """
+        ALTER TABLE schedule_equipment_requests
+        ADD COLUMN IF NOT EXISTS returned_at TIMESTAMP
         """
     )
     cur.execute(
@@ -277,10 +294,6 @@ def ensure_course_equipment_requests_table(cur):
         ON schedule_equipment_requests (teacher_id, created_at DESC)
         """
     )
-
-def require_schedule_admin(current_user: dict):
-    if current_user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="只有管理員可以審核課程物品申請")
 
 # 取得前端下拉選單需要的教室與已核准老師清單
 @router.get("/options")
@@ -424,126 +437,10 @@ def create_course_equipment_request(
             request_id = cur.fetchone()["request_id"]
             conn.commit()
 
-    return {"message": "課程物品申請已送出，請等待管理員審核。", "request_id": request_id}
-
-@router.get("/equipment-requests/mine")
-def get_my_course_equipment_requests(current_user: dict = Depends(get_current_schedule_user)):
-    if current_user["role"] != "teacher":
-        raise HTTPException(status_code=403, detail="只有教師可以查看自己的課程物品申請")
-
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            ensure_course_equipment_requests_table(cur)
-            cur.execute(
-                """
-                SELECT request_id, course_name, room_code, booking_date,
-                       TO_CHAR(start_time, 'HH24:MI') AS start_time,
-                       TO_CHAR(end_time, 'HH24:MI') AS end_time,
-                       borrowed_items, purpose, review_status, review_comment, created_at
-                FROM schedule_equipment_requests
-                WHERE teacher_id = %s
-                ORDER BY created_at DESC, request_id DESC
-                LIMIT 30
-                """,
-                (current_user["user_id"],)
-            )
-            return cur.fetchall()
-
-@router.get("/equipment-requests/pending")
-def get_pending_course_equipment_requests(
-    current_user: dict = Depends(get_current_schedule_user)
-):
-    require_schedule_admin(current_user)
-
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            ensure_course_equipment_requests_table(cur)
-            cur.execute(
-                """
-                SELECT r.request_id, r.course_id, r.course_name, r.room_code,
-                       r.booking_date,
-                       TO_CHAR(r.start_time, 'HH24:MI') AS start_time,
-                       TO_CHAR(r.end_time, 'HH24:MI') AS end_time,
-                       r.borrowed_items, r.purpose, r.created_at,
-                       u.full_name AS teacher_name
-                FROM schedule_equipment_requests r
-                JOIN users u ON u.user_id = r.teacher_id
-                WHERE r.review_status = 'pending'
-                ORDER BY r.booking_date, r.start_time, r.request_id
-                """
-            )
-            return cur.fetchall()
-
-@router.put("/equipment-requests/{request_id}/review")
-def review_course_equipment_request(
-    request_id: int,
-    data: CourseEquipmentRequestReview,
-    current_user: dict = Depends(get_current_schedule_user)
-):
-    require_schedule_admin(current_user)
-    if data.review_status not in ("approved", "rejected"):
-        raise HTTPException(status_code=400, detail="審核狀態僅限 approved 或 rejected")
-
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            ensure_course_equipment_requests_table(cur)
-            cur.execute("SELECT pg_advisory_xact_lock(81022, 1)")
-            cur.execute(
-                """
-                SELECT booking_date, start_time, end_time, borrowed_items, review_status
-                FROM schedule_equipment_requests
-                WHERE request_id = %s
-                FOR UPDATE
-                """,
-                (request_id,)
-            )
-            request = cur.fetchone()
-            if not request:
-                raise HTTPException(status_code=404, detail="找不到該筆課程物品申請")
-            if request["review_status"] != "pending":
-                raise HTTPException(status_code=409, detail="此申請已完成審核")
-
-            if data.review_status == "approved":
-                cur.execute(
-                    """
-                    SELECT request_id
-                    FROM schedule_equipment_requests
-                    WHERE review_status = 'approved'
-                      AND booking_date = %s
-                      AND start_time < %s
-                      AND end_time > %s
-                      AND borrowed_items && %s::text[]
-                      AND request_id <> %s
-                    LIMIT 1
-                    """,
-                    (
-                        request["booking_date"], request["end_time"],
-                        request["start_time"], request["borrowed_items"], request_id
-                    )
-                )
-                if cur.fetchone():
-                    raise HTTPException(
-                        status_code=409,
-                        detail="申請時段內已有相同物品的核准借用，無法核准此申請"
-                    )
-
-            cur.execute(
-                """
-                UPDATE schedule_equipment_requests
-                SET review_status = %s,
-                    review_comment = %s,
-                    reviewed_by = %s,
-                    reviewed_at = CURRENT_TIMESTAMP
-                WHERE request_id = %s
-                """,
-                (
-                    data.review_status, (data.review_comment or "").strip() or None,
-                    current_user["user_id"], request_id
-                )
-            )
-            conn.commit()
-
-    return {"message": "課程物品申請審核完成", "request_id": request_id}
+    return {
+        "message": "課程物品申請已送出，可至「空間／物品預約借用」查看審核狀態。",
+        "request_id": request_id,
+    }
 
 @router.get("/notifications")
 def get_schedule_notifications(current_user: dict = Depends(get_current_schedule_user)):
