@@ -342,7 +342,9 @@ def update_pickup_status(
             conn.commit()
 
     return {"message": "領用/歸還狀態已更新", "booking_id": booking_id}
-@router.delete("/bookings/{booking_id}")
+
+
+@router.delete("/{booking_id}")
 def delete_booking(
     booking_id: int,
     booking_type: str = "space",
@@ -351,46 +353,27 @@ def delete_booking(
     is_admin = current_user.get("role") == "admin"
     user_id = current_user.get("user_id")
 
-    with get_db() as conn:
+    with get_db_connection() as conn:
         with conn.cursor() as cur:
-            if booking_type == "course_item":
-                cur.execute(
-                    """
-                    SELECT request_id, teacher_id, pickup_status
-                    FROM schedule_equipment_requests
-                    WHERE request_id = %s
-                    """,
-                    (booking_id,),
-                )
-                req = cur.fetchone()
-                if not req:
-                    raise HTTPException(status_code=404, detail="找不到該筆課程物品申請")
-                if not is_admin:
-                    if req["teacher_id"] != user_id:
-                        raise HTTPException(status_code=403, detail="只能取消自己的申請紀錄")
-                    if req["pickup_status"] in ("picked_up", "returned"):
-                        raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除紀錄")
+            cur.execute(
+                """
+                SELECT booking_id, user_id, pickup_status
+                FROM bookings
+                WHERE booking_id = %s
+                """,
+                (booking_id,),
+            )
+            booking = cur.fetchone()
+            if not booking:
+                raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
 
-                cur.execute("DELETE FROM schedule_equipment_requests WHERE request_id = %s", (booking_id,))
-            else:
-                cur.execute(
-                    """
-                    SELECT booking_id, borrower_id, pickup_status
-                    FROM space_bookings
-                    WHERE booking_id = %s
-                    """,
-                    (booking_id,),
-                )
-                booking = cur.fetchone()
-                if not booking:
-                    raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
-                if not is_admin:
-                    if booking["borrower_id"] != user_id:
-                        raise HTTPException(status_code=403, detail="只能取消自己的預約紀錄")
-                    if booking["pickup_status"] in ("picked_up", "returned"):
-                        raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除紀錄")
+            if not is_admin:
+                if booking["user_id"] != user_id:
+                    raise HTTPException(status_code=403, detail="只能取消自己的預約紀錄")
+                if booking["pickup_status"] in ("picked_up", "returned"):
+                    raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除紀錄")
 
-                cur.execute("DELETE FROM space_bookings WHERE booking_id = %s", (booking_id,))
+            cur.execute("DELETE FROM bookings WHERE booking_id = %s", (booking_id,))
         conn.commit()
 
     return {"message": "已成功取消並刪除該筆預約"}
