@@ -54,6 +54,22 @@
             padding: 0 20px;
         }
 
+        .visitor-login-option {
+            margin-top: 12px;
+            text-align: center;
+        }
+        .visitor-login-button {
+            padding: 4px 8px;
+            background: transparent;
+            color: #76675F;
+            font-size: 0.82rem;
+            font-weight: normal;
+        }
+        .visitor-login-button:hover {
+            color: var(--accent-pink-dark);
+            text-decoration: underline;
+        }
+
         .auth-tabs {
             display: flex;
             margin-bottom: 18px;
@@ -347,6 +363,9 @@
             </div>
             <button type="submit" style="width:100%;">送出註冊申請（需待管理員審核）</button>
         </form>
+        <div class="visitor-login-option">
+            <button type="button" class="visitor-login-button" onclick="openVisitorView()">我是訪客</button>
+        </div>
     </div>
 </div>
 
@@ -523,6 +542,12 @@
         return data;
     }
 
+    function openVisitorView() {
+        localStorage.removeItem('se_user');
+        localStorage.removeItem('se_token');
+        window.location.href = '/rooms?visitor=1';
+    }
+
     function switchAuthTab(tab) {
         const isLogin = tab === 'login';
         document.getElementById('tabLogin').classList.toggle('active', isLogin);
@@ -594,6 +619,9 @@
         const user = getUser();
         const token = localStorage.getItem('se_token');
         const isLoggedIn = !!(user && token);
+        if (window.setModuleNavigationVisible) {
+            window.setModuleNavigationVisible(isLoggedIn);
+        }
 
         document.getElementById('authSection').classList.toggle('hidden', isLoggedIn);
         document.getElementById('mainSection').classList.toggle('hidden', !isLoggedIn);

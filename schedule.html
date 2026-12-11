@@ -25,6 +25,9 @@
             margin: 0;
             padding: 0;
         }
+        body:not(.module-user-authenticated) .module-navigation {
+            display: none !important;
+        }
 
         header {
             background-color: var(--accent-pink);
@@ -124,6 +127,22 @@
             padding: 0 20px;
         }
 
+        .visitor-login-option {
+            margin-top: 12px;
+            text-align: center;
+        }
+        .visitor-login-button {
+            padding: 4px 8px;
+            background: transparent;
+            color: #76675F;
+            font-size: 0.82rem;
+            font-weight: normal;
+        }
+        .visitor-login-button:hover {
+            color: var(--accent-pink-dark);
+            text-decoration: underline;
+        }
+
         .auth-tabs {
             display: flex;
             margin-bottom: 18px;
@@ -171,6 +190,8 @@
             grid-template-columns: 380px 1fr;
             gap: 24px;
         }
+        .container.student-schedule-view { grid-template-columns: minmax(0, 1fr); }
+        .student-schedule-view .left-panel { display: none; }
 
         @media (max-width: 960px) {
             .container { grid-template-columns: 1fr; }
@@ -518,7 +539,7 @@
             <div class="demo-hint-box">
                 <strong>🧪 測試帳號（密碼皆為 <code>123456</code>）：</strong><br>
                 • 管理員：<code>admin</code>（審核帳號、指派課程、滑鼠拖曳週課表）<br>
-                • 學生帳號：<code>s113213001</code>（測試非排課權限阻擋）
+                • 學生帳號：<code>s113213001</code>（可查詢已確認課表及使用空間／物品預約借用）
             </div>
         </form>
 
@@ -548,6 +569,9 @@
             </div>
             <button type="submit" style="width:100%; margin-top:8px;">送出註冊申請（需待管理員審核）</button>
         </form>
+        <div class="visitor-login-option">
+            <button type="button" class="visitor-login-button" onclick="openVisitorView()">我是訪客</button>
+        </div>
     </div>
 </div>
 
@@ -992,6 +1016,12 @@
     // ==========================================
     // 1. 共用登入、註冊、審核與登出邏輯
     // ==========================================
+    function openVisitorView() {
+        localStorage.removeItem('se_user');
+        localStorage.removeItem('se_token');
+        window.location.href = '/rooms?visitor=1';
+    }
+
     function switchAuthTab(tab) {
         document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
         document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
@@ -1020,8 +1050,8 @@
             const loginResult = await res.json();
             const matchedUser = loginResult.user;
 
-            if (matchedUser.role !== 'teacher' && matchedUser.role !== 'admin') {
-                alert(`您好 ${matchedUser.full_name}，您的身分為「學生」，課程排課模組僅限「授課老師」與「管理員」進入！`);
+            if (!['teacher', 'admin', 'student'].includes(matchedUser.role)) {
+                alert('此帳號無法使用學期課程排課模組。');
                 return;
             }
 
@@ -1343,6 +1373,10 @@
             localStorage.removeItem('se_user');
             user = null;
         }
+        if (window.setModuleNavigationVisible) {
+            window.setModuleNavigationVisible(Boolean(user));
+        }
+        document.body.classList.toggle('module-user-authenticated', Boolean(user));
         const authSection = document.getElementById('authSection');
         const mainAppSection = document.getElementById('mainAppSection');
         const headerUserBar = document.getElementById('headerUserBar');
@@ -1352,7 +1386,7 @@
             mainAppSection.style.display = 'none';
             headerUserBar.style.display = 'none';
             document.getElementById('teacherNotificationWrapper').style.display = 'none';
-                document.getElementById('adminNotificationWrapper').style.display = 'none';
+            document.getElementById('adminNotificationWrapper').style.display = 'none';
         } else {
             authSection.style.display = 'none';
             mainAppSection.style.display = 'grid';
@@ -1417,7 +1451,11 @@
         teacherNotifications = [];
         renderTeacherNotifications(0);
         document.getElementById('currentUserDisplay').textContent = `您好，${user.full_name}`;
-        document.getElementById('currentRoleBadge').textContent = user.role === 'admin' ? '系統管理員' : '授課老師';
+        document.getElementById('currentRoleBadge').textContent = {
+            admin: '系統管理員',
+            teacher: '授課老師',
+            student: '學生'
+        }[user.role] || user.role;
 
         try {
             const optData = await fetchScheduleOptions();
@@ -1436,7 +1474,22 @@
             `<option value="${r.room_id}">${r.room_code} - ${r.room_name}</option>`
         ).join('');
 
+        const isStudent = user.role === 'student';
+        document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isStudent);
+        document.getElementById('adminScheduleFilterCard').style.display =
+            user.role === 'admin' || isStudent ? 'block' : 'none';
+        const legendItems = document.querySelectorAll('.schedule-status-legend > span');
+        if (!isStudent) {
+            [0, 1, 3].forEach(index => {
+                if (legendItems[index]) legendItems[index].style.display = '';
+            });
+            document.getElementById('scheduleFilterType').closest('.form-group').style.display = '';
+            document.getElementById('scheduleRoomFilterGroup').style.display = '';
+        }
+
         if (user.role === 'admin') {
+            document.getElementById('adminScheduleFilterCard').querySelector('h2').textContent =
+                '🔎 課表衝突查詢（管理員）';
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
             document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
             document.getElementById('teacherSelectGroup').style.display = 'block';
@@ -1453,6 +1506,26 @@
             teacherSelect.innerHTML = dbTeachers.map(t => 
                 `<option value="${t.user_id}">${t.full_name}</option>`
             ).join('');
+        } else if (isStudent) {
+            document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
+            document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
+            document.getElementById('teacherSelectGroup').style.display = 'none';
+            document.getElementById('conflictSection').style.display = 'none';
+            document.getElementById('userApprovalButton').style.display = 'none';
+            document.getElementById('moduleMenuDivider').style.display = 'none';
+            document.getElementById('scheduleFilterType').value = 'teacher';
+            document.getElementById('scheduleFilterType').closest('.form-group').style.display = 'none';
+            document.getElementById('scheduleRoomFilterGroup').style.display = 'none';
+            document.getElementById('adminScheduleFilterCard').querySelector('h2').textContent = '🔎 教師課表查詢';
+            document.getElementById('listTitle').textContent = '📋 已確認指派課程';
+            document.getElementById('dragHint').textContent = '僅供查看已確認指派的教師課表';
+            activeScheduleFilter = null;
+            document.getElementById('scheduleDepartmentFilterTarget').value = '';
+            document.getElementById('scheduleTeacherFilterTarget').value = '';
+            [0, 1, 3].forEach(index => {
+                if (legendItems[index]) legendItems[index].style.display = 'none';
+            });
+            updateScheduleFilterTargets();
         } else {
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
             document.getElementById('temporaryBookingPendingLegend').style.display = 'inline';
@@ -1486,6 +1559,7 @@
     // 3. 從 PostgreSQL 同步更新清單、衝突偵測與週課表
     // ==========================================
     async function normalizeCourseTimes(courses, user) {
+        if (user.role === 'student') return false;
         let updated = false;
 
         for (const course of courses) {
@@ -1603,7 +1677,9 @@
 
     function clearScheduleFilter() {
         activeScheduleFilter = null;
-        document.getElementById('scheduleFilterType').value = 'room';
+        const user = getCurrentUser();
+        document.getElementById('scheduleFilterType').value =
+            user?.role === 'student' ? 'teacher' : 'room';
         document.getElementById('scheduleDepartmentFilterTarget').value = '';
         document.getElementById('scheduleRoomFilterTarget').value = 'all';
         document.getElementById('scheduleTeacherFilterTarget').value = '';
@@ -1613,7 +1689,7 @@
 
     function renderScheduleView(courses, user) {
         let visibleCourses = coursesForUser(courses, user);
-        if (user.role === 'admin' && activeScheduleFilter) {
+        if ((user.role === 'admin' || user.role === 'student') && activeScheduleFilter) {
             visibleCourses = courses.filter(course =>
                 activeScheduleFilter.type === 'room'
                     ? course.room_id === activeScheduleFilter.value
@@ -1633,9 +1709,11 @@
     }
 
     function coursesForUser(courses, user) {
-        return user.role === 'admin'
-            ? courses
-            : courses.filter(course => course.teacher_id === user.user_id);
+        if (user.role === 'admin') return courses;
+        if (user.role === 'student') {
+            return courses.filter(course => course.schedule_status === 'assigned');
+        }
+        return courses.filter(course => course.teacher_id === user.user_id);
     }
 
     async function refreshAllViews() {
@@ -1970,7 +2048,9 @@
                 backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
                 borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
                 classNames: c.schedule_status === 'assigned'
-                    ? (isAdmin ? ['schedule-readonly'] : ['schedule-equipment-event'])
+                    ? (isAdmin || user.role === 'student'
+                        ? ['schedule-readonly']
+                        : ['schedule-equipment-event'])
                     : [],
                 editable: isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'),
                 durationEditable: c.schedule_status !== 'assigned'
@@ -2054,6 +2134,7 @@
         if (!course || !user) return;
         info.jsEvent.preventDefault();
         restoreSelectedCalendarEvent();
+        if (user.role === 'student') return;
 
         selectedCalendarEventElement = info.el;
         if (user.role === 'admin') {
@@ -2074,7 +2155,6 @@
             openCourseEquipmentModal(course, info.el);
             return;
         }
-
         startEditCourse(courseId);
         document.getElementById('courseForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }

@@ -227,15 +227,25 @@ class CourseEquipmentRequestCreate(BaseModel):
     borrowed_items: List[str]
     purpose: str = Field(..., min_length=1, max_length=255)
 
-def get_current_schedule_user(authorization: Optional[str] = Header(default=None)):
+def get_schedule_session_user(authorization: Optional[str]):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="請先登入")
 
     user = get_session(authorization[7:])
     if not user:
         raise HTTPException(status_code=401, detail="登入工作階段已失效，請重新登入")
+    return user
+
+def get_current_schedule_user(authorization: Optional[str] = Header(default=None)):
+    user = get_schedule_session_user(authorization)
     if user["role"] not in ("admin", "teacher"):
         raise HTTPException(status_code=403, detail="此功能僅限管理員與教師使用")
+    return user
+
+def get_current_schedule_viewer(authorization: Optional[str] = Header(default=None)):
+    user = get_schedule_session_user(authorization)
+    if user["role"] not in ("admin", "teacher", "student"):
+        raise HTTPException(status_code=403, detail="此功能僅限管理員、教師與學生使用")
     return user
 
 def ensure_course_equipment_requests_table(cur):
@@ -335,7 +345,7 @@ def get_schedule_options():
 
 # 取得所有排課清單（同時把時間格式化為 HH:MM:SS 字串給前端 FullCalendar）
 @router.get("/courses")
-def get_all_courses(current_user: dict = Depends(get_current_schedule_user)):
+def get_all_courses(current_user: dict = Depends(get_current_schedule_viewer)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             query = """
@@ -353,6 +363,11 @@ def get_all_courses(current_user: dict = Depends(get_current_schedule_user)):
             if current_user["role"] == "admin":
                 cur.execute(
                     f"{query} WHERE schedule_status <> 'draft' "
+                    "ORDER BY day_of_week ASC, start_time ASC"
+                )
+            elif current_user["role"] == "student":
+                cur.execute(
+                    f"{query} WHERE schedule_status = 'assigned' "
                     "ORDER BY day_of_week ASC, start_time ASC"
                 )
             else:

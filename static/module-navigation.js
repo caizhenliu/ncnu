@@ -1,6 +1,7 @@
 (() => {
     const header = document.querySelector('header');
     if (!header) return;
+    if (new URLSearchParams(window.location.search).get('visitor') === '1') return;
 
     header.querySelectorAll('.module-navigation, .nav-group, a.nav-link').forEach(element => {
         element.remove();
@@ -106,6 +107,21 @@
 
     navigation.appendChild(panel);
     header.insertBefore(navigation, header.firstChild);
+
+    function setModuleNavigationVisible(isVisible) {
+        navigation.style.display = isVisible ? '' : 'none';
+        document.body.classList.toggle('module-user-authenticated', isVisible);
+        if (!isVisible) closeModuleMenu();
+    }
+
+    let hasUser = false;
+    try {
+        hasUser = Boolean(JSON.parse(localStorage.getItem('se_user') || 'null'));
+    } catch (error) {
+        console.warn('無法讀取登入者資訊，已隱藏模組選單。', error);
+    }
+    window.setModuleNavigationVisible = setModuleNavigationVisible;
+    setModuleNavigationVisible(hasUser);
 
     function updateAccountReviewLink() {
         let isAdmin = false;

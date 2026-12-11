@@ -290,6 +290,7 @@
     <h1>📅暨大管理學院課務系統</h1>
     <div class="user-bar">
         <span id="userInfo" class="hidden"></span>
+        <button id="btnVisitorLogin" class="btn-secondary btn-small hidden" onclick="window.location.href='/'">登入</button>
         <button id="btnLogin" class="btn-secondary btn-small" onclick="openLogin()">管理員登入</button>
         <button id="btnLogout" class="btn-secondary btn-small hidden" onclick="logout()">登出</button>
     </div>
@@ -435,6 +436,11 @@
 
 <script>
     const API = '/api';
+    const isVisitorView = new URLSearchParams(window.location.search).get('visitor') === '1';
+    if (isVisitorView) {
+        localStorage.removeItem('se_user');
+        localStorage.removeItem('se_token');
+    }
     const FLOOR_ORDER = ['B1', '1F', '2F', '3F', '4F', '5F'];
     // 管院各樓層實際平面圖（現場樓層簡介看板照片）；沒有照片的樓層顯示示意圖
     const FLOOR_PLAN_IMAGES = {
@@ -479,11 +485,15 @@
     function renderAuth() {
         const user = getUser();
         const admin = isAdmin();
+        if (window.setModuleNavigationVisible) {
+            window.setModuleNavigationVisible(Boolean(user));
+        }
         document.getElementById('userInfo').classList.toggle('hidden', !user);
         document.getElementById('userInfo').innerHTML = user
             ? `${escapeHtml(user.full_name)} <span class="badge">${admin ? '管理員' : user.role === 'teacher' ? '老師' : '學生'}</span>`
             : '';
-        document.getElementById('btnLogin').classList.toggle('hidden', !!user);
+        document.getElementById('btnVisitorLogin').classList.toggle('hidden', !isVisitorView || !!user);
+        document.getElementById('btnLogin').classList.toggle('hidden', !!user || isVisitorView);
         document.getElementById('btnLogout').classList.toggle('hidden', !user);
         document.getElementById('btnAdd').classList.toggle('hidden', !admin);
         document.getElementById('inactiveRow').classList.toggle('hidden', !admin);
