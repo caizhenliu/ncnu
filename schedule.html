@@ -817,6 +817,8 @@
                         <option value="3" selected>星期三 (Wednesday)</option>
                         <option value="4">星期四 (Thursday)</option>
                         <option value="5">星期五 (Friday)</option>
+                        <option value="6">星期六 (Saturday)</option>
+                        <option value="7">星期日 (Sunday)</option>
                     </select>
                 </div>
 
@@ -942,6 +944,8 @@
                     <option value="3">星期三 (Wednesday)</option>
                     <option value="4">星期四 (Thursday)</option>
                     <option value="5">星期五 (Friday)</option>
+                    <option value="6">星期六 (Saturday)</option>
+                    <option value="7">星期日 (Sunday)</option>
                 </select>
             </div>
             <div class="time-row">
@@ -995,6 +999,8 @@
                     <option value="3">星期三 (Wednesday)</option>
                     <option value="4">星期四 (Thursday)</option>
                     <option value="5">星期五 (Friday)</option>
+                    <option value="6">星期六 (Saturday)</option>
+                    <option value="7">星期日 (Sunday)</option>
                 </select>
             </div>
             <div class="time-row">
@@ -1027,9 +1033,9 @@
 
 <script>
     // ==========================================
-    // 連線設定：對應你目前的 uvicorn --port 8001
+    // 同網域 API：本機與 Vercel 部署共用
     // ==========================================
-    const API_BASE = "http://127.0.0.1:8001/api";
+    const API_BASE = "/api";
 
     function toggleModuleMenu() {
         const panel = document.getElementById('moduleMenuPanel');
@@ -1262,7 +1268,7 @@
             document.getElementById('loginForm').reset();
             checkAuthAndRender();
         } catch (err) {
-            alert('無法連線至後端伺服器 (127.0.0.1:8001)，請確認 uvicorn 是否已啟動！');
+            alert('無法連線至後端 API，請確認服務已正常部署或啟動！');
         }
     }
 
@@ -1293,7 +1299,7 @@
             document.getElementById('registerForm').reset();
             switchAuthTab('login');
         } catch (err) {
-            alert('無法連線至後端伺服器 (127.0.0.1:8001)！');
+            alert('無法連線至後端 API，請確認服務已正常部署或啟動！');
         }
     }
 
@@ -2104,7 +2110,6 @@
             initialView: 'timeGridWeek',
             initialDate: new Date(),
             firstDay: 1,
-            hiddenDays: [0, 6],
             headerToolbar: false,
             dayHeaderContent: arg => {
                 const date = arg.date;

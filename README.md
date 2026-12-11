@@ -7,6 +7,11 @@
 3. 啟動：`uvicorn main:app --reload --port 8001`
 4. 開啟 http://127.0.0.1:8001
 
+## Vercel 部署
+- 將 GitHub 專案匯入 Vercel，Root Directory 設為專案根目錄；Vercel 會從 `main.py` 的 FastAPI `app` 和 `requirements.txt` 自動建立 Python Function。
+- 在 Vercel 專案的 **Settings → Environment Variables** 設定 `DATABASE_URL`，值使用 Supabase PostgreSQL 連線字串，並套用到需要的部署環境。
+- 設定完成後重新部署。前端會透過同網域的 `/api` 呼叫後端，不需要也不應在網頁程式碼中填入本機 `127.0.0.1` 位址。
+
 ## 共用資料庫（Supabase）
 - 三個模組都連同一個雲端 PostgreSQL，資料自動同步，不用各自建本機資料庫
 - `scheme.sql` 是資料表結構與測試資料，**開頭會 DROP 所有表**，只在第一次建立或要整個重置時執行，執行前先在群組講
