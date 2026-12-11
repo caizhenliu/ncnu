@@ -344,6 +344,8 @@
             white-space: pre-wrap;
         }
         .notice-actions { display: flex; justify-content: center; margin-top: 18px; }
+        .course-delete-confirm-modal { z-index: 2100; }
+        .course-delete-confirm-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
         .admin-course-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
         @keyframes course-submit-pop {
             from { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -380,7 +382,8 @@
             padding: 10px;
             border-radius: 12px;
         }
-        .fc-event.schedule-readonly { cursor: default; }
+        .fc-event.schedule-readonly { cursor: pointer; }
+        .fc-event.schedule-equipment-event { cursor: pointer; }
 
         .calendar-toolbar {
             display: grid;
@@ -472,6 +475,19 @@
                     <button type="button" id="teacherNotificationMarkRead" class="notification-mark-read" onclick="markAllTeacherNotificationsRead()">全部標為已讀</button>
                 </div>
                 <div id="teacherNotificationList" aria-live="polite"></div>
+            </section>
+        </div>
+        <div id="adminNotificationWrapper" class="notification-wrapper" style="display:none;">
+            <button type="button" id="adminNotificationBell" class="notification-bell" aria-label="排課申請通知" aria-expanded="false" aria-controls="adminNotificationPanel" onclick="toggleAdminNotifications()">
+                <span aria-hidden="true">🔔</span>
+                <span id="adminNotificationCount" class="notification-count" hidden></span>
+            </button>
+            <section id="adminNotificationPanel" class="notification-panel" aria-label="排課申請通知清單" hidden>
+                <div class="notification-panel-header">
+                    <strong>排課申請通知</strong>
+                    <button type="button" id="adminNotificationMarkRead" class="notification-mark-read" onclick="markAllAdminNotificationsRead()">全部標為已讀</button>
+                </div>
+                <div id="adminNotificationList" aria-live="polite"></div>
             </section>
         </div>
         <button class="btn-secondary" onclick="handleLogout()">登出</button>
@@ -721,6 +737,32 @@
     </section>
 </div>
 
+<div id="courseEquipmentModal" class="course-submit-modal" aria-hidden="true" onclick="closeCourseEquipmentModal(event)">
+    <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="courseEquipmentTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseEquipmentTitle">申請課程借用物品</h2>
+        <p id="courseEquipmentDescription"></p>
+        <form id="courseEquipmentForm" onsubmit="submitCourseEquipmentRequest(event)">
+            <input type="hidden" id="courseEquipmentCourseId">
+            <div class="form-group">
+                <label for="courseEquipmentDate">借用日期</label>
+                <input type="date" id="courseEquipmentDate" required>
+            </div>
+            <div class="form-group">
+                <label>借用物品（可複選）</label>
+                <div id="courseEquipmentItems"></div>
+            </div>
+            <div class="form-group">
+                <label for="courseEquipmentPurpose">申請事由</label>
+                <textarea id="courseEquipmentPurpose" rows="3" maxlength="255" required></textarea>
+            </div>
+            <div class="course-edit-actions">
+                <button type="button" class="btn-secondary" onclick="closeCourseEquipmentModal()">取消</button>
+                <button type="submit" id="courseEquipmentSubmitButton">送出申請</button>
+            </div>
+        </form>
+    </section>
+</div>
+
 <div id="adminCourseModal" class="course-submit-modal" aria-hidden="true" onclick="closeAdminCourseModal(event)">
     <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="adminCourseTitle" onclick="handleCourseDialogClick(event)">
         <h2 id="adminCourseTitle">課程管理</h2>
@@ -729,7 +771,7 @@
             <div id="adminCourseDetails" class="course-submit-details"></div>
             <div class="course-submit-actions">
                 <button type="button" id="adminCourseDeleteButton" class="btn-danger" onclick="deleteAdminCourseFromModal()">刪除</button>
-                <button type="button" class="btn-edit" onclick="beginAdminCourseEdit()">修改</button>
+                <button type="button" id="adminCourseEditButton" class="btn-edit" onclick="beginAdminCourseEdit()">修改</button>
                 <button type="button" id="adminCourseConfirmButton" class="btn-approve" onclick="confirmAdminCourseAssignment()">確認排課</button>
             </div>
         </div>
@@ -773,6 +815,17 @@
                 <button type="submit" id="adminCourseSaveButton">儲存修改</button>
             </div>
         </form>
+    </section>
+</div>
+
+<div id="courseDeleteConfirmModal" class="course-submit-modal course-delete-confirm-modal" aria-hidden="true" onclick="closeCourseDeleteConfirmModal(event)">
+    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="courseDeleteConfirmTitle" aria-describedby="courseDeleteConfirmMessage" onclick="handleCourseDialogClick(event)">
+        <h2 id="courseDeleteConfirmTitle">確認刪除課程</h2>
+        <p id="courseDeleteConfirmMessage" class="notice-message"></p>
+        <div class="course-delete-confirm-actions">
+            <button type="button" class="btn-secondary" onclick="closeCourseDeleteConfirmModal()">取消</button>
+            <button type="button" class="btn-danger" onclick="confirmCourseDelete()">確認刪除</button>
+        </div>
     </section>
 </div>
 
@@ -933,6 +986,7 @@
     let teacherNotifications = [];
     let teacherNotificationRefreshTimer = null;
     let isRefreshingTeacherNotifications = false;
+    let adminApplicationNotifications = [];
     const normalizedCourseScopes = new Set();
 
     // ==========================================
@@ -1003,7 +1057,7 @@
                 return;
             }
 
-            alert('註冊申請已寫入資料庫！請切換為管理員 (admin) 審核通過後即可登入使用。');
+            alert('已送出申請，等待管理員審核通過。');
             document.getElementById('registerForm').reset();
             switchAuthTab('login');
         } catch (err) {
@@ -1162,6 +1216,127 @@
         }
     }
 
+    function toggleAdminNotifications() {
+        const panel = document.getElementById('adminNotificationPanel');
+        const isOpening = panel.hidden;
+        panel.hidden = !isOpening;
+        document.getElementById('adminNotificationBell').setAttribute('aria-expanded', String(isOpening));
+    }
+
+    function closeAdminNotificationsOnOutsideClick(event) {
+        const wrapper = document.getElementById('adminNotificationWrapper');
+        const panel = document.getElementById('adminNotificationPanel');
+        if (!panel.hidden && !wrapper.contains(event.target)) {
+            panel.hidden = true;
+            document.getElementById('adminNotificationBell').setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    document.addEventListener('click', closeAdminNotificationsOnOutsideClick);
+
+    function getReadAdminNotificationIds() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem('se_admin_schedule_read_notifications') || '[]'));
+        } catch (error) {
+            return new Set();
+        }
+    }
+
+    function markAllAdminNotificationsRead() {
+        localStorage.setItem(
+            'se_admin_schedule_read_notifications',
+            JSON.stringify(adminApplicationNotifications.map(item => `${item.type}:${item.id}`))
+        );
+        renderAdminNotifications();
+    }
+
+    function openAdminNotification(notification) {
+        document.getElementById('adminNotificationPanel').hidden = true;
+        document.getElementById('adminNotificationBell').setAttribute('aria-expanded', 'false');
+
+        if (notification.type === 'account') {
+            window.location.href = '/account-review';
+            return;
+        }
+        if (notification.type === 'booking' || notification.type === 'equipment') {
+            window.location.href = '/bookings';
+            return;
+        }
+        if (notification.type === 'course') {
+            const course = dbCourses.find(item => item.course_id === notification.id);
+            if (!course || course.schedule_status !== 'requested') {
+                refreshAllViews();
+                return;
+            }
+            openAdminCourseModal(course, null);
+        }
+    }
+
+    function renderAdminNotifications() {
+        if (getCurrentUser()?.role !== 'admin') return;
+
+        const readIds = getReadAdminNotificationIds();
+        const unread = adminApplicationNotifications.filter(
+            item => !readIds.has(`${item.type}:${item.id}`)
+        );
+        const countBadge = document.getElementById('adminNotificationCount');
+        const markReadButton = document.getElementById('adminNotificationMarkRead');
+        countBadge.textContent = unread.length > 99 ? '99+' : String(unread.length);
+        countBadge.hidden = unread.length === 0;
+        markReadButton.hidden = unread.length === 0;
+
+        const list = document.getElementById('adminNotificationList');
+        list.replaceChildren();
+        if (adminApplicationNotifications.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'notification-empty';
+            emptyMessage.textContent = '目前沒有待審核申請。';
+            list.appendChild(emptyMessage);
+            return;
+        }
+
+        adminApplicationNotifications.forEach(notification => {
+            const item = document.createElement('article');
+            const key = `${notification.type}:${notification.id}`;
+            item.className = `notification-item${readIds.has(key) ? '' : ' unread'}`;
+            const title = document.createElement('strong');
+            title.textContent = notification.title;
+            const message = document.createElement('p');
+            message.textContent = notification.message;
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'notification-mark-read';
+            action.textContent = '前往審核';
+            action.addEventListener('click', () => openAdminNotification(notification));
+            const timestamp = document.createElement('time');
+            const createdAt = new Date(notification.created_at);
+            if (!Number.isNaN(createdAt.getTime())) {
+                timestamp.dateTime = createdAt.toISOString();
+                timestamp.textContent = createdAt.toLocaleString('zh-TW');
+            }
+            item.append(title, message, timestamp, action);
+            list.appendChild(item);
+        });
+    }
+
+    async function refreshAdminNotifications() {
+        if (getCurrentUser()?.role !== 'admin') return;
+        try {
+            const response = await fetch(`${API_BASE}/schedules/admin/application-notifications`, {
+                headers: getScheduleAuthHeaders()
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || `HTTP ${response.status}`);
+            }
+            const result = await response.json();
+            adminApplicationNotifications = result.notifications || [];
+            renderAdminNotifications();
+        } catch (error) {
+            console.error('讀取管理員申請通知失敗：', error);
+        }
+    }
+
     function checkAuthAndRender() {
         let user = getCurrentUser();
         if (user && !localStorage.getItem('se_token')) {
@@ -1177,6 +1352,7 @@
             mainAppSection.style.display = 'none';
             headerUserBar.style.display = 'none';
             document.getElementById('teacherNotificationWrapper').style.display = 'none';
+                document.getElementById('adminNotificationWrapper').style.display = 'none';
         } else {
             authSection.style.display = 'none';
             mainAppSection.style.display = 'grid';
@@ -1232,8 +1408,12 @@
         }
         document.getElementById('teacherNotificationWrapper').style.display =
             user.role === 'teacher' ? 'block' : 'none';
+        document.getElementById('adminNotificationWrapper').style.display =
+            user.role === 'admin' ? 'block' : 'none';
         document.getElementById('teacherNotificationPanel').hidden = true;
         document.getElementById('teacherNotificationBell').setAttribute('aria-expanded', 'false');
+        document.getElementById('adminNotificationPanel').hidden = true;
+        document.getElementById('adminNotificationBell').setAttribute('aria-expanded', 'false');
         teacherNotifications = [];
         renderTeacherNotifications(0);
         document.getElementById('currentUserDisplay').textContent = `您好，${user.full_name}`;
@@ -1292,6 +1472,12 @@
             await refreshTeacherNotifications();
             if (getCurrentUser()?.user_id === user.user_id) {
                 teacherNotificationRefreshTimer = window.setInterval(refreshTeacherNotifications, 30000);
+            }
+        }
+        if (user.role === 'admin' && getCurrentUser()?.user_id === user.user_id) {
+            await refreshAdminNotifications();
+            if (getCurrentUser()?.user_id === user.user_id) {
+                teacherNotificationRefreshTimer = window.setInterval(refreshAdminNotifications, 30000);
             }
         }
     }
@@ -1490,6 +1676,7 @@
         if (!await loadTemporaryRoomBookings(user)) return;
         renderCourseList(dbCourses, user);
         renderScheduleView(dbCourses, user);
+        if (user.role === 'admin') await refreshAdminNotifications();
     }
 
     async function loadTemporaryRoomBookings(user) {
@@ -1782,8 +1969,8 @@
                 endTime: c.end_time,
                 backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
                 borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
-                classNames: c.schedule_status === 'assigned' && !isAdmin
-                    ? ['schedule-readonly']
+                classNames: c.schedule_status === 'assigned'
+                    ? (isAdmin ? ['schedule-readonly'] : ['schedule-equipment-event'])
                     : [],
                 editable: isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'),
                 durationEditable: c.schedule_status !== 'assigned'
@@ -1847,6 +2034,9 @@
             eventDidMount: info => {
                 info.el.dataset.scheduleBackgroundColor = info.event.backgroundColor;
                 info.el.dataset.scheduleBorderColor = info.event.borderColor;
+                if (info.el.classList.contains('schedule-equipment-event')) {
+                    info.el.title = '點擊申請課程借用物品';
+                }
             },
             datesSet: updateCalendarWeekTitle,
             eventClick: handleCalendarEventClick,
@@ -1864,7 +2054,6 @@
         if (!course || !user) return;
         info.jsEvent.preventDefault();
         restoreSelectedCalendarEvent();
-        if (course.schedule_status === 'assigned') return;
 
         selectedCalendarEventElement = info.el;
         if (user.role === 'admin') {
@@ -1877,6 +2066,12 @@
         }
         if (user.role === 'teacher' && course.schedule_status === 'requested') {
             openCourseSubmitModal(course, info.el, 'requested');
+            return;
+        }
+        if (user.role === 'teacher'
+            && course.teacher_id === user.user_id
+            && course.schedule_status === 'assigned') {
+            openCourseEquipmentModal(course, info.el);
             return;
         }
 
@@ -2079,6 +2274,14 @@
                 closeNoticeModal();
                 return;
             }
+            if (document.getElementById('courseDeleteConfirmModal').classList.contains('is-open')) {
+                closeCourseDeleteConfirmModal();
+                return;
+            }
+            if (document.getElementById('courseEquipmentModal').classList.contains('is-open')) {
+                closeCourseEquipmentModal();
+                return;
+            }
             closeAdminCourseModal();
             closeCourseSubmitModal();
             closeCourseEditModal();
@@ -2191,12 +2394,96 @@
         }
     }
 
+    function openCourseEquipmentModal(course, returnFocusElement) {
+        const room = dbRooms.find(item => item.room_id === course.room_id);
+        courseEquipmentReturnFocus = returnFocusElement;
+        document.getElementById('courseEquipmentCourseId').value = String(course.course_id);
+        document.getElementById('courseEquipmentDescription').textContent =
+            `課程：${course.course_name}｜教室：${room?.room_code || '未指定教室'}｜每週${DAY_NAMES[course.day_of_week]} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}`;
+
+        const items = ["鑰匙", "投影筆", "筆電", "無線麥克風", "延長線", "HDMI轉接頭"];
+        document.getElementById('courseEquipmentItems').replaceChildren(
+            ...items.map(item => {
+                const label = document.createElement('label');
+                label.style.marginRight = '12px';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'courseEquipmentItem';
+                checkbox.value = item;
+                label.append(checkbox, document.createTextNode(` ${item}`));
+                return label;
+            })
+        );
+
+        const weekStart = calendarInstance?.view?.currentStart
+            ? new Date(calendarInstance.view.currentStart)
+            : new Date();
+        weekStart.setHours(12, 0, 0, 0);
+        weekStart.setDate(weekStart.getDate() + course.day_of_week - 1);
+        const dateValue =
+            `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+        document.getElementById('courseEquipmentDate').value = dateValue;
+        document.getElementById('courseEquipmentPurpose').value = '';
+
+        const modal = document.getElementById('courseEquipmentModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('courseEquipmentPurpose').focus();
+    }
+
+    function closeCourseEquipmentModal(event, restoreFocus = true) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('courseEquipmentModal');
+        if (!modal.classList.contains('is-open')) return;
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        if (restoreFocus && courseEquipmentReturnFocus?.isConnected) {
+            courseEquipmentReturnFocus.focus();
+        }
+        courseEquipmentReturnFocus = null;
+    }
+
+    async function submitCourseEquipmentRequest(event) {
+        event.preventDefault();
+        const button = document.getElementById('courseEquipmentSubmitButton');
+        button.disabled = true;
+        const courseId = Number(document.getElementById('courseEquipmentCourseId').value);
+        const borrowedItems = Array.from(
+            document.querySelectorAll('input[name="courseEquipmentItem"]:checked')
+        ).map(input => input.value);
+        const payload = {
+            booking_date: document.getElementById('courseEquipmentDate').value,
+            borrowed_items: borrowedItems,
+            purpose: document.getElementById('courseEquipmentPurpose').value.trim()
+        };
+
+        try {
+            const response = await fetch(`${API_BASE}/schedules/courses/${courseId}/equipment-requests`, {
+                method: 'POST',
+                headers: getScheduleAuthHeaders(true),
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || '送出課程物品申請失敗');
+            }
+            const result = await response.json();
+            closeCourseEquipmentModal(null, false);
+            alert(result.message || '課程物品申請已送出');
+            await refreshAllViews();
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     let adminCourseModalCourseId = null;
     let adminCourseModalReturnFocus = null;
     let isSavingAdminCourse = false;
+    let courseEquipmentReturnFocus = null;
 
     function openAdminCourseModal(course, returnFocusElement) {
-        if (course.schedule_status === 'assigned') return;
         adminCourseModalCourseId = course.course_id;
         adminCourseModalReturnFocus = returnFocusElement;
         renderAdminCourseSummary(course);
@@ -2206,7 +2493,10 @@
         const modal = document.getElementById('adminCourseModal');
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
-        modal.querySelector('.btn-edit').focus();
+        const focusTarget = course.schedule_status === 'assigned'
+            ? document.getElementById('adminCourseDeleteButton')
+            : modal.querySelector('.btn-edit');
+        focusTarget.focus();
     }
 
     function renderAdminCourseSummary(course) {
@@ -2225,9 +2515,12 @@
         document.getElementById('adminCourseDescription').textContent =
             course.schedule_status === 'requested'
                 ? '可修改課程內容，或確認排課。'
-                : '此課程已指派，僅供查看。';
+                : '此課程已指派，管理員可刪除。';
         document.getElementById('adminCourseConfirmButton').style.display =
             course.schedule_status === 'requested' ? '' : 'none';
+        document.getElementById('adminCourseEditButton').style.display =
+            course.schedule_status === 'assigned' ? 'none' : '';
+        document.getElementById('adminCourseDeleteButton').style.display = '';
     }
 
     function beginAdminCourseEdit() {
@@ -2308,8 +2601,32 @@
     async function deleteAdminCourseFromModal() {
         if (adminCourseModalCourseId === null) return;
         const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
-        if (!course || course.schedule_status === 'assigned') return;
-        await deleteCourse(adminCourseModalCourseId, null, true);
+        if (!course) return;
+        openCourseDeleteConfirmModal(course);
+    }
+
+    function openCourseDeleteConfirmModal(course) {
+        document.getElementById('courseDeleteConfirmMessage').textContent =
+            `確定要刪除「${course.course_name}」這筆課程嗎？此操作無法復原。`;
+        const modal = document.getElementById('courseDeleteConfirmModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        modal.querySelector('.btn-danger').focus();
+    }
+
+    function closeCourseDeleteConfirmModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('courseDeleteConfirmModal');
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        document.querySelector('#adminCourseDeleteButton')?.focus();
+    }
+
+    async function confirmCourseDelete() {
+        if (adminCourseModalCourseId === null) return;
+        const courseId = adminCourseModalCourseId;
+        closeCourseDeleteConfirmModal();
+        await deleteCourse(courseId, null, true, true);
     }
 
     function closeAdminCourseModal(event, force = false, restoreFocus = true) {
@@ -2602,19 +2919,22 @@
         document.getElementById('cancelEditBtn').style.display = 'inline-block';
     }
 
-    async function deleteCourse(courseId, modalStatus = null, closeAdminModalAfterDelete = false) {
+    async function deleteCourse(courseId, modalStatus = null, closeAdminModalAfterDelete = false, skipConfirmation = false) {
         const course = dbCourses.find(item => item.course_id === courseId);
-        if (course?.schedule_status === 'assigned') {
+        const user = getCurrentUser();
+        if (course?.schedule_status === 'assigned' && user?.role !== 'admin') {
             alert('已指派課程僅供查看，無法刪除。');
             return;
         }
 
-        const confirmation = modalStatus === 'draft'
-            ? '確定要刪除這筆預覽課程嗎？'
-            : modalStatus === 'requested'
-                ? '確定要刪除這筆待指派申請嗎？'
-                : '確定要刪除這筆排課資料嗎？';
-        if (!confirm(confirmation)) return;
+        if (!skipConfirmation) {
+            const confirmation = modalStatus === 'draft'
+                ? '確定要刪除這筆預覽課程嗎？'
+                : modalStatus === 'requested'
+                    ? '確定要刪除這筆待指派申請嗎？'
+                    : '確定要刪除這筆排課資料嗎？';
+            if (!confirm(confirmation)) return;
+        }
 
         const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
             method: 'DELETE',

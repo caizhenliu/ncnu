@@ -246,6 +246,46 @@
 
         #calendar { background: #FFF; padding: 8px; border-radius: 10px; }
         .fc .fc-timegrid-slot { height: 42px; }
+        .fc-event.own-course-event { cursor: pointer; }
+        .course-borrow-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(74, 59, 50, 0.48);
+        }
+        .course-borrow-modal.is-open { display: flex; }
+        .course-borrow-dialog {
+            width: min(440px, 100%);
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            background: #FFF;
+            padding: 20px;
+            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+        }
+        .course-borrow-dialog h2 {
+            margin: 0 0 10px;
+            font-size: 1.15rem;
+        }
+        .course-borrow-summary {
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #FFF8E1;
+            color: #76675F;
+            line-height: 1.5;
+        }
+        .course-borrow-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 14px;
+        }
         .hidden { display: none !important; }
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css">
@@ -395,6 +435,32 @@
             </div>
         </div>
     </div>
+</div>
+
+<div id="courseBorrowModal" class="course-borrow-modal" aria-hidden="true" onclick="closeCourseBorrowModal(event)">
+    <section class="course-borrow-dialog" role="dialog" aria-modal="true" aria-labelledby="courseBorrowTitle" onclick="event.stopPropagation()">
+        <h2 id="courseBorrowTitle">申請課程借用物品</h2>
+        <div id="courseBorrowSummary" class="course-borrow-summary"></div>
+        <form id="courseBorrowForm" onsubmit="submitCourseBorrowRequest(event)">
+            <input type="hidden" id="courseBorrowCourseId">
+            <div class="form-group">
+                <label for="courseBorrowDate">借用日期</label>
+                <input type="date" id="courseBorrowDate" required>
+            </div>
+            <div class="form-group">
+                <label>借用物品（可複選）</label>
+                <div class="items-grid" id="courseBorrowItems"></div>
+            </div>
+            <div class="form-group">
+                <label for="courseBorrowPurpose">申請事由</label>
+                <textarea id="courseBorrowPurpose" rows="3" maxlength="255" required></textarea>
+            </div>
+            <div class="course-borrow-actions">
+                <button type="button" class="btn-secondary" onclick="closeCourseBorrowModal()">取消</button>
+                <button type="submit" id="courseBorrowSubmitButton">送出申請</button>
+            </div>
+        </form>
+    </section>
 </div>
 
 <script>
@@ -614,17 +680,27 @@
 
         const data = await api(`/bookings/weekly?room_id=${roomId}&week_start=${weekStr}`);
         const events = [];
+        const user = getUser();
 
         (data.courses || []).forEach(c => {
             const d = new Date(currentWeekMonday);
             d.setDate(d.getDate() + (c.day_of_week - 1));
             const dateStr = formatDate(d);
+            const isOwnCourse = user?.role === 'teacher' && Number(c.teacher_id) === Number(user.user_id);
             events.push({
                 title: `[固定課] ${c.course_name} (${c.teacher_name})`,
                 start: `${dateStr}T${c.start_time}`,
                 end: `${dateStr}T${c.end_time}`,
                 backgroundColor: '#78909C',
-                borderColor: 'transparent'
+                borderColor: isOwnCourse ? '#FFD600' : 'transparent',
+                borderWidth: isOwnCourse ? 4 : 1,
+                classNames: isOwnCourse ? ['own-course-event'] : [],
+                extendedProps: {
+                    courseId: c.course_id,
+                    courseName: c.course_name,
+                    teacherId: c.teacher_id,
+                    isOwnCourse
+                }
             });
         });
 
@@ -653,6 +729,15 @@
                 allDaySlot: false,
                 height: 'auto',
                 eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                eventDidMount: info => {
+                    if (info.event.extendedProps.isOwnCourse) {
+                        info.el.title = '點擊申請此課程的借用物品';
+                    }
+                },
+                eventClick: info => {
+                    if (!info.event.extendedProps.isOwnCourse) return;
+                    openCourseBorrowModal(info.event);
+                },
                 events
             });
             calendar.render();
@@ -660,6 +745,81 @@
             calendar.gotoDate(weekStr);
             calendar.removeAllEvents();
             calendar.addEventSource(events);
+        }
+    }
+
+    function openCourseBorrowModal(event) {
+        const user = getUser();
+        if (!user || user.role !== 'teacher' || !event.extendedProps.isOwnCourse) return;
+
+        const date = event.startStr ? event.startStr.slice(0, 10) : '';
+        const start = event.start
+            ? `${String(event.start.getHours()).padStart(2, '0')}:${String(event.start.getMinutes()).padStart(2, '0')}`
+            : '';
+        const end = event.end
+            ? `${String(event.end.getHours()).padStart(2, '0')}:${String(event.end.getMinutes()).padStart(2, '0')}`
+            : '';
+
+        document.getElementById('courseBorrowCourseId').value = String(event.extendedProps.courseId);
+        document.getElementById('courseBorrowDate').value = date;
+        document.getElementById('courseBorrowSummary').textContent =
+            `課程：${event.extendedProps.courseName}\n時間：${start}–${end}`;
+        document.getElementById('courseBorrowPurpose').value =
+            `課程借用物品申請：${event.extendedProps.courseName}`;
+
+        const itemsContainer = document.getElementById('courseBorrowItems');
+        itemsContainer.replaceChildren();
+        ['鑰匙', '投影筆', '筆電', '無線麥克風', '延長線', 'HDMI轉接頭'].forEach(item => {
+            const label = document.createElement('label');
+            label.className = 'item-check';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'courseBorrowItem';
+            checkbox.value = item;
+            label.append(checkbox, document.createTextNode(item));
+            itemsContainer.appendChild(label);
+        });
+
+        const modal = document.getElementById('courseBorrowModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('courseBorrowPurpose').focus();
+    }
+
+    function closeCourseBorrowModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('courseBorrowModal');
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    async function submitCourseBorrowRequest(event) {
+        event.preventDefault();
+        const button = document.getElementById('courseBorrowSubmitButton');
+        button.disabled = true;
+        const courseId = Number(document.getElementById('courseBorrowCourseId').value);
+        const borrowedItems = Array.from(
+            document.querySelectorAll('input[name="courseBorrowItem"]:checked')
+        ).map(input => input.value);
+        const payload = {
+            booking_date: document.getElementById('courseBorrowDate').value,
+            borrowed_items: borrowedItems,
+            purpose: document.getElementById('courseBorrowPurpose').value.trim()
+        };
+
+        try {
+            const response = await api(`/schedules/courses/${courseId}/equipment-requests`, {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            closeCourseBorrowModal();
+            alert(response.message || '課程物品申請已送出');
+            await loadWeeklyCalendar();
+            await loadRecords();
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            button.disabled = false;
         }
     }
 
@@ -747,7 +907,7 @@
                 }
             }
 
-            const canDelete = isAdmin || (r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned');
+            const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
             const deleteBtnHtml = canDelete
                 ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">🗑 取消預約</button>`
                 : '';
@@ -762,20 +922,20 @@
                     adminControls = `
                         <div class="admin-box">
                             <input type="text" id="comment_${r.booking_id}" placeholder="填寫審核意見（選填，如：請準時歸還鑰匙）">
-                            <button class="btn-approve" onclick="reviewBooking(${r.booking_id}, 'approved')">通過</button>
-                            <button class="btn-reject" onclick="reviewBooking(${r.booking_id}, 'rejected')">退件</button>
+                            <button class="btn-approve" onclick="reviewBooking(${r.booking_id}, 'approved', '${r.booking_type || 'space'}')">通過</button>
+                            <button class="btn-reject" onclick="reviewBooking(${r.booking_id}, 'rejected', '${r.booking_type || 'space'}')">退件</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'not_picked') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">領用管理：</span>
-                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up')">🔑 註記借出（領用鑰匙/物品）</button>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">🔑 註記借出（領用鑰匙/物品）</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
-                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned')">✅ 確認註記歸還</button>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">✅ 確認註記歸還</button>
                         </div>`;
                 }
             }
@@ -816,11 +976,11 @@
         }
     }
 
-    async function reviewBooking(id, status) {
+    async function reviewBooking(id, status, type = 'space') {
         const commentEl = document.getElementById(`comment_${id}`);
         const comment = commentEl ? commentEl.value.trim() : '';
         try {
-            await api(`/bookings/${id}/review`, {
+            await api(`/bookings/${id}/review?booking_type=${encodeURIComponent(type)}`, {
                 method: 'PUT',
                 body: JSON.stringify({ review_status: status, review_comment: comment })
             });
@@ -831,9 +991,9 @@
         }
     }
 
-    async function updatePickup(id, pickupStatus) {
+    async function updatePickup(id, pickupStatus, type = 'space') {
         try {
-            await api(`/bookings/${id}/pickup`, {
+            await api(`/bookings/${id}/pickup?booking_type=${encodeURIComponent(type)}`, {
                 method: 'PUT',
                 body: JSON.stringify({ pickup_status: pickupStatus })
             });
@@ -842,6 +1002,12 @@
             alert(err.message);
         }
     }
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            closeCourseBorrowModal();
+        }
+    });
 
     checkAuth();
 </script>

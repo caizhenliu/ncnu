@@ -42,7 +42,42 @@ def require_admin(user: dict):
         raise HTTPException(status_code=403, detail="此操作僅限系統管理員執行")
 
 
-def check_time_conflict(cur, room_id: int, target_date: date, start_time: str, end_time: str, exclude_booking_id: Optional[int] = None):
+def ensure_course_equipment_requests_table(cur):
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schedule_equipment_requests (
+            request_id SERIAL PRIMARY KEY,
+            course_id INT NOT NULL,
+            teacher_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+            course_name VARCHAR(100) NOT NULL,
+            room_code VARCHAR(20) NOT NULL,
+            booking_date DATE NOT NULL,
+            start_time TIME NOT NULL,
+            end_time TIME NOT NULL,
+            borrowed_items TEXT[] NOT NULL,
+            purpose VARCHAR(255) NOT NULL,
+            review_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            review_comment TEXT,
+            reviewed_by INT REFERENCES users(user_id),
+            reviewed_at TIMESTAMP,
+            pickup_status VARCHAR(20) NOT NULL DEFAULT 'not_picked',
+            picked_up_at TIMESTAMP,
+            returned_at TIMESTAMP,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+
+def check_time_conflict(
+    cur,
+    room_id: int,
+    target_date: date,
+    start_time: str,
+    end_time: str,
+    exclude_booking_id: Optional[int] = None,
+    own_teacher_id: Optional[int] = None,
+):
     # 1. 檢查是否與「已核准」的其他借用衝堂
     params = [room_id, target_date, end_time, start_time]
     exclude_sql = ""
@@ -72,8 +107,14 @@ def check_time_conflict(cur, room_id: int, target_date: date, start_time: str, e
 
     # 2. 檢查是否與「學期固定排課 (assigned)」衝堂（Python isoweekday: 1=週一 ~ 7=週日）
     day_of_week = target_date.isoweekday()
+    course_params = [room_id, day_of_week, end_time, start_time]
+    own_course_sql = ""
+    if own_teacher_id is not None:
+        own_course_sql = "AND teacher_id <> %s"
+        course_params.append(own_teacher_id)
+
     cur.execute(
-        """
+        f"""
         SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e
         FROM courses
         WHERE room_id = %s
@@ -81,8 +122,9 @@ def check_time_conflict(cur, room_id: int, target_date: date, start_time: str, e
           AND schedule_status = 'assigned'
           AND start_time < %s::time
           AND end_time > %s::time
+          {own_course_sql}
         """,
-        (room_id, day_of_week, end_time, start_time),
+        course_params,
     )
     conflict_course = cur.fetchone()
     if conflict_course:
@@ -146,6 +188,7 @@ def get_weekly_schedule(
                 """
                 SELECT
                     c.course_id,
+                    c.teacher_id,
                     c.course_name,
                     u.full_name AS teacher_name,
                     c.day_of_week,
@@ -168,6 +211,7 @@ def get_weekly_schedule(
 def get_booking_records(current_user: dict = Depends(get_current_user)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            ensure_course_equipment_requests_table(cur)
             base_sql = """
                 SELECT
                     b.booking_id,
@@ -201,7 +245,49 @@ def get_booking_records(current_user: dict = Depends(get_current_user)):
                     f"{base_sql} WHERE b.user_id = %s ORDER BY b.booking_date DESC, b.start_time ASC, b.booking_id DESC",
                     (current_user["user_id"],),
                 )
-            return cur.fetchall()
+            records = cur.fetchall()
+
+            course_sql = """
+                SELECT
+                    e.request_id AS booking_id,
+                    e.course_name,
+                    r.room_id,
+                    e.room_code,
+                    r.room_name,
+                    e.teacher_id AS user_id,
+                    u.full_name AS borrower_name,
+                    u.role AS borrower_role,
+                    e.booking_date,
+                    TO_CHAR(e.start_time, 'HH24:MI') AS start_time,
+                    TO_CHAR(e.end_time, 'HH24:MI') AS end_time,
+                    e.borrowed_items,
+                    e.purpose,
+                    e.review_status,
+                    e.review_comment,
+                    rev.full_name AS reviewer_name,
+                    e.pickup_status,
+                    TO_CHAR(e.picked_up_at, 'YYYY-MM-DD HH24:MI') AS picked_up_at,
+                    TO_CHAR(e.returned_at, 'YYYY-MM-DD HH24:MI') AS returned_at,
+                    TO_CHAR(e.created_at, 'YYYY-MM-DD HH24:MI') AS created_at
+                FROM schedule_equipment_requests e
+                JOIN users u ON u.user_id = e.teacher_id
+                JOIN rooms r ON r.room_code = e.room_code
+                LEFT JOIN users rev ON rev.user_id = e.reviewed_by
+            """
+            if current_user["role"] == "admin":
+                cur.execute(f"{course_sql} ORDER BY e.booking_date DESC, e.start_time ASC, e.request_id DESC")
+            else:
+                cur.execute(
+                    f"{course_sql} WHERE e.teacher_id = %s ORDER BY e.booking_date DESC, e.start_time ASC, e.request_id DESC",
+                    (current_user["user_id"],),
+                )
+            course_records = cur.fetchall()
+
+            for record in course_records:
+                record["booking_type"] = "course_item"
+                record["course_name"] = record.get("course_name")
+            conn.commit()
+            return records + course_records
 
 
 @router.post("", status_code=201)
@@ -216,7 +302,14 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
             if not room or not room["is_active"]:
                 raise HTTPException(status_code=400, detail="該教室不存在或目前已停用")
 
-            check_time_conflict(cur, data.room_id, data.booking_date, data.start_time, data.end_time)
+            check_time_conflict(
+                cur,
+                data.room_id,
+                data.booking_date,
+                data.start_time,
+                data.end_time,
+                own_teacher_id=current_user["user_id"],
+            )
 
             cur.execute(
                 """
@@ -247,6 +340,7 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
 def review_booking(
     booking_id: int,
     data: BookingReview,
+    booking_type: str = "space",
     current_user: dict = Depends(get_current_user),
 ):
     require_admin(current_user)
@@ -255,9 +349,30 @@ def review_booking(
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            if booking_type == "course_item":
+                ensure_course_equipment_requests_table(cur)
+                cur.execute(
+                    """
+                    UPDATE schedule_equipment_requests
+                    SET review_status = %s,
+                        review_comment = %s,
+                        reviewed_by = %s,
+                        reviewed_at = CURRENT_TIMESTAMP
+                    WHERE request_id = %s
+                    RETURNING request_id
+                    """,
+                    (data.review_status, (data.review_comment or "").strip() or None,
+                     current_user["user_id"], booking_id),
+                )
+                updated = cur.fetchone()
+                conn.commit()
+                if not updated:
+                    raise HTTPException(status_code=404, detail="找不到該筆課程物品申請")
+                return {"message": "審核結果已更新", "booking_id": booking_id}
+
             cur.execute(
                 """
-                SELECT room_id, booking_date,
+                SELECT room_id, user_id, booking_date,
                        TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
                        TO_CHAR(end_time, 'HH24:MI:SS') AS end_time
                 FROM bookings
@@ -277,6 +392,7 @@ def review_booking(
                     target["start_time"],
                     target["end_time"],
                     exclude_booking_id=booking_id,
+                    own_teacher_id=target["user_id"],
                 )
 
             cur.execute(
@@ -299,6 +415,7 @@ def review_booking(
 def update_pickup_status(
     booking_id: int,
     data: BookingPickupUpdate,
+    booking_type: str = "space",
     current_user: dict = Depends(get_current_user),
 ):
     require_admin(current_user)
@@ -307,6 +424,35 @@ def update_pickup_status(
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            if booking_type == "course_item":
+                ensure_course_equipment_requests_table(cur)
+                cur.execute(
+                    "SELECT review_status, pickup_status FROM schedule_equipment_requests WHERE request_id = %s",
+                    (booking_id,),
+                )
+                booking = cur.fetchone()
+                if not booking:
+                    raise HTTPException(status_code=404, detail="找不到該筆課程物品申請")
+                if booking["review_status"] != "approved":
+                    raise HTTPException(status_code=400, detail="只有「已通過審核」的申請才能進行領用或歸還登記")
+
+                if data.pickup_status == "picked_up":
+                    if booking["pickup_status"] != "not_picked":
+                        raise HTTPException(status_code=400, detail="此申請已登記領用過了")
+                    cur.execute(
+                        "UPDATE schedule_equipment_requests SET pickup_status = 'picked_up', picked_up_at = CURRENT_TIMESTAMP WHERE request_id = %s",
+                        (booking_id,),
+                    )
+                else:
+                    if booking["pickup_status"] != "picked_up":
+                        raise HTTPException(status_code=400, detail="必須先登記「領用借出」後才能註記歸還")
+                    cur.execute(
+                        "UPDATE schedule_equipment_requests SET pickup_status = 'returned', returned_at = CURRENT_TIMESTAMP WHERE request_id = %s",
+                        (booking_id,),
+                    )
+                conn.commit()
+                return {"message": "領用/歸還狀態已更新", "booking_id": booking_id}
+
             cur.execute(
                 "SELECT review_status, pickup_status FROM bookings WHERE booking_id = %s",
                 (booking_id,),
@@ -355,6 +501,24 @@ def delete_booking(
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            if booking_type == "course_item":
+                ensure_course_equipment_requests_table(cur)
+                cur.execute(
+                    "SELECT teacher_id, pickup_status FROM schedule_equipment_requests WHERE request_id = %s",
+                    (booking_id,),
+                )
+                booking = cur.fetchone()
+                if not booking:
+                    raise HTTPException(status_code=404, detail="找不到該筆課程物品申請")
+                if not is_admin:
+                    if booking["teacher_id"] != user_id:
+                        raise HTTPException(status_code=403, detail="只能取消自己的課程物品申請")
+                    if booking["pickup_status"] in ("picked_up", "returned"):
+                        raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除申請")
+                cur.execute("DELETE FROM schedule_equipment_requests WHERE request_id = %s", (booking_id,))
+                conn.commit()
+                return {"message": "已成功取消並刪除該筆課程物品申請"}
+
             cur.execute(
                 """
                 SELECT booking_id, user_id, pickup_status

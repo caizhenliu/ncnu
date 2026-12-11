@@ -442,6 +442,101 @@ def create_course_equipment_request(
         "request_id": request_id,
     }
 
+@router.get("/admin/application-notifications")
+def get_admin_application_notifications(current_user: dict = Depends(get_current_schedule_user)):
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="只有管理員可以查看申請通知")
+
+    items = []
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT user_id, full_name, username, role, created_at
+                FROM users
+                WHERE account_status = 'pending'
+                ORDER BY created_at DESC, user_id DESC
+                """
+            )
+            for row in cur.fetchall():
+                items.append({
+                    "type": "account",
+                    "id": row["user_id"],
+                    "title": "帳號註冊申請",
+                    "message": f"{row['full_name']}（{row['username']}）申請為{ '授課老師' if row['role'] == 'teacher' else '學生' }",
+                    "created_at": row["created_at"],
+                })
+
+            cur.execute(
+                """
+                SELECT c.course_id, c.course_name, c.created_at,
+                       u.full_name AS teacher_name
+                FROM courses c
+                JOIN users u ON u.user_id = c.teacher_id
+                WHERE c.schedule_status = 'requested'
+                ORDER BY c.created_at DESC, c.course_id DESC
+                """
+            )
+            for row in cur.fetchall():
+                items.append({
+                    "type": "course",
+                    "id": row["course_id"],
+                    "title": "排課申請",
+                    "message": f"{row['teacher_name']}申請排課：「{row['course_name']}」",
+                    "created_at": row["created_at"],
+                })
+
+            cur.execute(
+                """
+                SELECT b.booking_id, b.purpose, b.created_at,
+                       u.full_name AS borrower_name, r.room_code,
+                       TO_CHAR(b.booking_date, 'YYYY-MM-DD') AS booking_date,
+                       TO_CHAR(b.start_time, 'HH24:MI') AS start_time,
+                       TO_CHAR(b.end_time, 'HH24:MI') AS end_time
+                FROM bookings b
+                JOIN users u ON u.user_id = b.user_id
+                JOIN rooms r ON r.room_id = b.room_id
+                WHERE b.review_status = 'pending'
+                ORDER BY b.created_at DESC, b.booking_id DESC
+                """
+            )
+            for row in cur.fetchall():
+                items.append({
+                    "type": "booking",
+                    "id": row["booking_id"],
+                    "title": "教室／物品借用申請",
+                    "message": f"{row['borrower_name']}申請「{row['room_code']}」{row['booking_date']} {row['start_time']}–{row['end_time']}：{row['purpose']}",
+                    "created_at": row["created_at"],
+                })
+
+            ensure_course_equipment_requests_table(cur)
+            cur.execute(
+                """
+                SELECT request_id, course_name, room_code, booking_date,
+                       start_time, end_time, borrowed_items, purpose, created_at,
+                       u.full_name AS teacher_name
+                FROM schedule_equipment_requests e
+                JOIN users u ON u.user_id = e.teacher_id
+                WHERE e.review_status = 'pending'
+                ORDER BY e.created_at DESC, e.request_id DESC
+                """
+            )
+            for row in cur.fetchall():
+                items.append({
+                    "type": "equipment",
+                    "id": row["request_id"],
+                    "title": "課程物品申請",
+                    "message": f"{row['teacher_name']}申請「{row['course_name']}」物品：{', '.join(row['borrowed_items'])}",
+                    "created_at": row["created_at"],
+                })
+
+    def sort_key(item):
+        value = item.get("created_at")
+        return value.isoformat() if hasattr(value, "isoformat") else str(value or "")
+
+    items.sort(key=sort_key, reverse=True)
+    return {"notifications": items, "unread_count": len(items)}
+
 @router.get("/notifications")
 def get_schedule_notifications(current_user: dict = Depends(get_current_schedule_user)):
     if current_user["role"] != "teacher":
