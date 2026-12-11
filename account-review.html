@@ -35,19 +35,7 @@
         }
 
         header h1 { margin: 0; font-size: 1.25rem; }
-        .nav-group, .user-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-
-        .nav-link {
-            padding: 8px 14px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.7);
-            color: var(--text-dark);
-            font-size: 0.9rem;
-            font-weight: bold;
-            text-decoration: none;
-        }
-
-        .nav-link:hover { background: white; }
+        .user-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 
         .badge {
             padding: 4px 10px;
@@ -123,14 +111,11 @@
             .account-item { align-items: flex-start; flex-direction: column; }
         }
     </style>
+    <link rel="stylesheet" href="/static/module-navigation.css">
+    <script src="/static/module-navigation.js" defer></script>
 </head>
 <body>
     <header>
-        <div class="nav-group">
-            <a class="nav-link" href="/rooms">管院空間查詢</a>
-            <a class="nav-link" href="/bookings">空間/物品預約借用</a>
-            <a class="nav-link" href="/">學期課程排課</a>
-        </div>
         <h1>暨大管理學院課務系統</h1>
         <div class="user-bar">
             <span id="currentUserDisplay"></span>

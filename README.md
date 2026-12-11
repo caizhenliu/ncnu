@@ -12,6 +12,9 @@
 - 在 Vercel 專案的 **Settings → Environment Variables** 設定 `DATABASE_URL`，值使用 Supabase PostgreSQL 連線字串，並套用到需要的部署環境。
 - 設定完成後重新部署。前端會透過同網域的 `/api` 呼叫後端，不需要也不應在網頁程式碼中填入本機 `127.0.0.1` 位址。
 
+## 共用模組切換
+- 四個頁面的模組選單共用 `static/module-navigation.js` 與 `static/module-navigation.css`；新增頁面時引用這兩個檔案，避免複製選單程式碼。
+
 ## 共用資料庫（Supabase）
 - 三個模組都連同一個雲端 PostgreSQL，資料自動同步，不用各自建本機資料庫
 - `scheme.sql` 是資料表結構與測試資料，**開頭會 DROP 所有表**，只在第一次建立或要整個重置時執行，執行前先在群組講

@@ -38,22 +38,6 @@
 
         header h1 { margin: 0; font-size: 1.35rem; }
 
-        .nav-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-        .nav-link {
-            padding: 7px 14px;
-            border-radius: 8px;
-            text-decoration: none;
-            background: rgba(255,255,255,0.65);
-            color: var(--text-dark);
-            font-weight: bold;
-            font-size: 0.9rem;
-        }
-        .nav-link:hover { background: #FFF; }
-        .nav-link.active {
-            background: #ffe5ec;
-            border: 2px solid #d63384;
-        }
-
         .user-bar { display: flex; align-items: center; gap: 10px; }
         .badge {
             background: #FFF;
@@ -264,16 +248,13 @@
         .fc .fc-timegrid-slot { height: 42px; }
         .hidden { display: none !important; }
     </style>
+    <link rel="stylesheet" href="/static/module-navigation.css">
+    <script src="/static/module-navigation.js" defer></script>
 </head>
 <body>
 
 <header>
-    <div class="nav-group">
-        <a class="nav-link" href="/rooms">管院空間查詢</a>
-        <a class="nav-link active" href="/bookings">空間/物品預約借用</a>
-        <a class="nav-link" href="/">學期課程排課</a>
-    </div>
-    <h1>管院空間與物品預約借用系統</h1>
+    <h1>📅暨大管理學院課務系統</h1>
     <div class="user-bar hidden" id="userBar">
         <span id="userDisplay"></span>
         <span id="roleBadge" class="badge"></span>

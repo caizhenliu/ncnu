@@ -44,17 +44,6 @@
 
         .user-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-        .nav-link {
-            color: var(--text-dark);
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 0.9rem;
-            padding: 6px 12px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.55);
-        }
-        .nav-link:hover { background: #FFF; }
-
         .badge {
             background: #FFF;
             padding: 4px 10px;
@@ -292,13 +281,14 @@
         .check-row input { width: auto; }
         .hidden { display: none !important; }
     </style>
+    <link rel="stylesheet" href="/static/module-navigation.css">
+    <script src="/static/module-navigation.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1>🏫 管院空間與排課系統 — 管院空間查詢</h1>
+    <h1>📅暨大管理學院課務系統</h1>
     <div class="user-bar">
-        <a class="nav-link" href="/">📅 排課模組</a>
         <span id="userInfo" class="hidden"></span>
         <button id="btnLogin" class="btn-secondary btn-small" onclick="openLogin()">管理員登入</button>
         <button id="btnLogout" class="btn-secondary btn-small hidden" onclick="logout()">登出</button>
