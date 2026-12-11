@@ -893,7 +893,7 @@
                 <span><i class="schedule-status-dot" style="background:#42A5F5;"></i>教師預覽（未送出）</span>
                 <span><i class="schedule-status-dot" style="background:#FB8C00;"></i>教師已申請（待管理員排課）</span>
                 <span><i class="schedule-status-dot" style="background:#EC407A;"></i>管理員已指派</span>
-                <span>已指派課程僅供查看；教師預覽課程可拖曳；待指派申請只能取消</span>
+                <span>管理員可拖曳已指派課程（儲存前需確認）；教師僅能拖曳預覽課程；待指派申請只能取消</span>
                 <span id="temporaryBookingApprovedLegend" style="display:none;"><i class="schedule-status-dot" style="background:#00897B;"></i>臨時教室借用（已核准）</span>
                 <span id="temporaryBookingPendingLegend" style="display:none;"><i class="schedule-status-dot" style="background:#FB8C00;"></i>臨時教室借用（待審核）</span>
             </div>
@@ -1557,7 +1557,7 @@
             document.getElementById('userApprovalButton').style.display = 'inline-flex';
             document.getElementById('moduleMenuDivider').style.display = 'block';
             document.getElementById('listTitle').textContent = '📋 所有老師課程總表（管理員）';
-            document.getElementById('dragHint').textContent = '💡 點擊待指派課程可管理；已指派課程僅供查看';
+            document.getElementById('dragHint').textContent = '💡 點擊待指派課程可管理；拖曳已指派課程後需確認';
             document.getElementById('submitBtn').textContent = '新增並指派課程';
             updateScheduleFilterTargets();
 
@@ -2074,9 +2074,11 @@
                 endTime: c.end_time,
                 backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
                 borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
-                classNames: c.schedule_status === 'assigned' ? ['schedule-readonly'] : [],
-                editable: c.schedule_status !== 'assigned' &&
-                    (isAdmin || c.schedule_status === 'draft')
+                classNames: c.schedule_status === 'assigned' && !isAdmin
+                    ? ['schedule-readonly']
+                    : [],
+                editable: isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'),
+                durationEditable: c.schedule_status !== 'assigned'
             };
         });
         if (!isAdmin) {
@@ -2203,7 +2205,7 @@
         const courseId = Number(info.event.id);
         const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
-        if (!course || course.schedule_status === 'assigned' ||
+        if (!course || (course.schedule_status === 'assigned' && user?.role !== 'admin') ||
             (user?.role === 'teacher' && course.schedule_status !== 'draft')) {
             info.revert();
             return;
@@ -2259,6 +2261,19 @@
         const newDayOfWeek = jsDay === 0 ? 7 : jsDay;
         const newStart = snappedStart.toTimeString().slice(0, 8);
         const newEnd = snappedEnd.toTimeString().slice(0, 8);
+
+        if (course.schedule_status === 'assigned') {
+            const oldSchedule =
+                `每週${DAY_NAMES[course.day_of_week]} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}`;
+            const newSchedule =
+                `每週${DAY_NAMES[newDayOfWeek]} ${newStart.slice(0, 5)}–${newEnd.slice(0, 5)}`;
+            if (!window.confirm(
+                `確定要調整已指派課程「${course.course_name}」嗎？\n原時段：${oldSchedule}\n新時段：${newSchedule}`
+            )) {
+                info.revert();
+                return;
+            }
+        }
 
         try {
             const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
