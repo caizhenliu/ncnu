@@ -26,3 +26,5 @@
 - 管理員登入後可新增 / 修改 / 刪除教室（仍有排課或借用紀錄的教室只能「停用」，不能刪除）
 - 後端：`rooms.py`（`/api/rooms`）；前端：`rooms.html`；全景照片放在 `static/pano/`，樓層平面圖放在 `static/floorplan/`（目前有 2F、3F、4F；1F、B1 尚缺照片，暫用示意圖）
 - 教室資料：`db/002_rooms_ibs_seed.sql`（來自管院網站）；教室在平面圖上的位置：`db/004_floorplan_positions.sql`
+
+- 管理員帳號admin 123456
