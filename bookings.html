@@ -164,6 +164,53 @@
         }
         .item-check input { width: auto; margin: 0; }
 
+        .borrow-mode-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .borrow-mode-option {
+            display: block;
+            margin: 0;
+            cursor: pointer;
+        }
+        .borrow-mode-option input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .borrow-mode-card {
+            min-height: 70px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 3px;
+            padding: 10px 6px;
+            border: 1px solid #E5DCD5;
+            border-radius: 10px;
+            background: #FFFDF9;
+            color: #725F55;
+            font-weight: bold;
+            text-align: center;
+            transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+        }
+        .borrow-mode-card small {
+            font-size: 0.72rem;
+            font-weight: normal;
+            color: #9A8980;
+        }
+        .borrow-mode-option input:checked + .borrow-mode-card {
+            border: 2px solid var(--accent-pink-dark);
+            background: #FFF2F7;
+            color: var(--accent-pink-dark);
+            box-shadow: 0 3px 8px rgba(236, 64, 122, 0.12);
+        }
+        .borrow-mode-option input:focus-visible + .borrow-mode-card {
+            outline: 3px solid rgba(236, 64, 122, 0.22);
+            outline-offset: 2px;
+        }
+
         button {
             background-color: var(--accent-pink-dark);
             color: white;
@@ -375,6 +422,25 @@
             <h2>📝 預約登記借用教室與物品</h2>
             <form id="bookingForm" onsubmit="submitBooking(event)">
                 <div class="form-group">
+                    <label>借用方式</label>
+                    <div class="borrow-mode-grid">
+                        <label class="borrow-mode-option">
+                            <input type="radio" name="borrowMode" value="room" checked onchange="toggleItemOnlyBorrow()">
+                            <span class="borrow-mode-card">
+                                <span>🏫 教室＋物品</span>
+                                <small>預約空間與借用物品</small>
+                            </span>
+                        </label>
+                        <label class="borrow-mode-option">
+                            <input type="radio" name="borrowMode" value="items" onchange="toggleItemOnlyBorrow()">
+                            <span class="borrow-mode-card">
+                                <span>🎒 純借物品</span>
+                                <small>不需要預約教室</small>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" id="roomFieldGroup">
                     <label for="bRoomId">空間 / 教室編號</label>
                     <select id="bRoomId" required onchange="onFormRoomChange()"></select>
                 </div>
@@ -678,6 +744,18 @@
         loadWeeklyCalendar();
     }
 
+    function toggleItemOnlyBorrow() {
+        const isItemOnly = document.querySelector('input[name="borrowMode"]:checked')?.value === 'items';
+        const roomSelect = document.getElementById('bRoomId');
+        roomSelect.disabled = isItemOnly;
+        roomSelect.required = !isItemOnly;
+        document.getElementById('roomFieldGroup').style.display = isItemOnly ? 'none' : '';
+        const calendarColumn = document.querySelector('.container > div:last-child');
+        if (calendarColumn) {
+            calendarColumn.classList.toggle('item-only-calendar', isItemOnly);
+        }
+    }
+
     function syncRoomAndLoadWeek(val) {
         document.getElementById('bRoomId').value = val;
         loadWeeklyCalendar();
@@ -862,7 +940,9 @@
         }
 
         const payload = {
-            room_id: Number(document.getElementById('bRoomId').value),
+            room_id: document.querySelector('input[name="borrowMode"]:checked')?.value === 'items'
+                ? null
+                : Number(document.getElementById('bRoomId').value),
             booking_date: document.getElementById('bDate').value,
             start_time: document.getElementById('bStart').value + ':00',
             end_time: document.getElementById('bEnd').value + ':00',
@@ -972,7 +1052,7 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ 📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 純借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}

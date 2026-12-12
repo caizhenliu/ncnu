@@ -7,7 +7,12 @@ _sessions: dict[str, dict[str, int | str]] = {}
 
 def create_session(user: dict) -> str:
     token = token_urlsafe(32)
-    _sessions[token] = {"user_id": user["user_id"], "role": user["role"]}
+    _sessions[token] = {
+        "user_id": user["user_id"],
+        "role": user["role"],
+        "full_name": user.get("full_name"),
+        "username": user.get("username"),
+    }
     return token
 
 
