@@ -442,11 +442,14 @@
         localStorage.removeItem('se_token');
     }
     const FLOOR_ORDER = ['B1', '1F', '2F', '3F', '4F', '5F'];
-    // 管院各樓層實際平面圖（現場樓層簡介看板照片）；沒有照片的樓層顯示示意圖
+    // 管院各樓層實際平面圖（現場樓層簡介看板照片，已裁切）；沒有照片的樓層顯示示意圖
+    // 原始照片與舊版平面圖備份在 static/floorplan/original/
     const FLOOR_PLAN_IMAGES = {
-        '2F': '/static/floorplan/2F.png',
-        '3F': '/static/floorplan/3F.png',
-        '4F': '/static/floorplan/4F.png'
+        'B1': '/static/floorplan/B1.jpg',
+        '1F': '/static/floorplan/1F.jpg',
+        '2F': '/static/floorplan/2F.jpg',
+        '3F': '/static/floorplan/3F.jpg',
+        '4F': '/static/floorplan/4F.jpg'
     };
 
     let rooms = [];              // 目前查詢結果
