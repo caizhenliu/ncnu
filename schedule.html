@@ -602,7 +602,7 @@
                         </div>
                         <div class="form-group">
                             <label for="teacherId">教師</label>
-                            <select id="teacherId" required></select>
+                            <select id="teacherId"></select>
                         </div>
                     </div>
                 </div>
@@ -1528,6 +1528,7 @@
         }
 
         if (user.role === 'admin') {
+            document.getElementById('teacherId').required = true;
             document.getElementById('adminScheduleFilterCard').querySelector('h2').textContent =
                 '🔎 課表衝突查詢（管理員）';
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
@@ -1544,6 +1545,7 @@
 
             updateCourseTeacherTargets();
         } else if (isStudent) {
+            document.getElementById('teacherId').required = false;
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
             document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
             document.getElementById('teacherSelectGroup').style.display = 'none';
@@ -1564,6 +1566,7 @@
             });
             updateScheduleFilterTargets();
         } else {
+            document.getElementById('teacherId').required = false;
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
             document.getElementById('temporaryBookingPendingLegend').style.display = 'inline';
             document.getElementById('teacherSelectGroup').style.display = 'none';
