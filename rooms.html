@@ -279,6 +279,22 @@
         .msg.error { display: block; background: var(--danger-bg); color: var(--danger-text); }
         .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: bold; }
         .check-row input { width: auto; }
+
+        /* 設備篩選標籤 */
+        .equip-label { display: flex; justify-content: space-between; align-items: baseline; }
+        .equip-clear { background: none; border: none; color: var(--accent-pink-dark); font-size: 0.8rem; cursor: pointer; padding: 0; font-weight: bold; }
+        .equip-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .equip-tag { position: relative; }
+        .equip-tag input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .equip-tag span {
+            display: inline-block; padding: 4px 11px; border-radius: 14px; font-size: 0.85rem; cursor: pointer; user-select: none;
+            background: #FFFDF5; border: 1px solid var(--border-soft); color: var(--text-dark); transition: background 0.15s, border-color 0.15s;
+        }
+        .equip-tag span:hover { border-color: var(--accent-pink); }
+        .equip-tag input:checked + span { background: var(--accent-pink); border-color: var(--accent-pink-dark); font-weight: bold; }
+        .equip-tag input:checked + span::before { content: '✓ '; }
+        .equip-tag input:focus-visible + span { outline: 2px solid var(--accent-pink-dark); outline-offset: 2px; }
+        .equip-tag small { color: var(--text-soft); font-weight: normal; }
         .hidden { display: none !important; }
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css">
@@ -320,6 +336,13 @@
                         <option value="100">100 人以上</option>
                     </select>
                 </div>
+            </div>
+            <div class="form-group">
+                <div class="equip-label">
+                    <label>需要的設備</label>
+                    <button type="button" class="equip-clear hidden" id="equipClear">清除</button>
+                </div>
+                <div class="equip-tags" id="equipTags"></div>
             </div>
             <label class="check-row hidden" id="inactiveRow">
                 <input type="checkbox" id="fInactive"> 顯示已停用的教室
@@ -452,7 +475,20 @@
         '4F': '/static/floorplan/4F.jpg'
     };
 
-    let rooms = [];              // 目前查詢結果
+    // 設備篩選標籤：同一種設備在資料裡有不同寫法（如「智慧講桌」「資訊講桌」），用規則一起比對
+    const EQUIPMENT_TAGS = [
+        { key: 'projector',  label: '投影機',   pattern: /投影機/ },
+        { key: 'screen',     label: '投影幕',   pattern: /投影螢幕|布幕/ },
+        { key: 'mic',        label: '麥克風',   pattern: /麥克風/ },
+        { key: 'computer',   label: '電腦講桌', pattern: /講桌|電腦/ },
+        { key: 'whiteboard', label: '白板',     pattern: /白板/ },
+        { key: 'blackboard', label: '黑板',     pattern: /黑板/ },
+        { key: 'aircon',     label: '冷氣',     pattern: /冷氣/ },
+        { key: 'network',    label: '網路',     pattern: /網路/ }
+    ];
+    const selectedEquipment = new Set();
+    let allRooms = [];           // 後端回傳的結果（尚未套用設備篩選）
+    let rooms = [];              // 目前查詢結果（已套用設備篩選）
     let selectedRoomId = null;
     let currentFloor = null;
     let editingRoomId = null;
@@ -556,12 +592,26 @@
         if (isAdmin() && document.getElementById('fInactive').checked) params.set('include_inactive', 'true');
 
         try {
-            rooms = await api('/rooms?' + params);
+            allRooms = await api('/rooms?' + params);
         } catch (err) {
             document.getElementById('roomList').innerHTML = `<div class="empty">無法載入教室資料：${escapeHtml(err.message)}</div>`;
             return;
         }
+        refreshRooms();
+    }
 
+    // 教室設備清單（equipment 第一行，以「、」或逗號分隔）
+    function equipmentOf(room) {
+        return ((room.equipment || '').split('\n')[0] || '');
+    }
+
+    // 套用設備篩選並重畫畫面（勾選標籤時不用重新向後端查詢）
+    function refreshRooms() {
+        const tags = EQUIPMENT_TAGS.filter(t => selectedEquipment.has(t.key));
+        rooms = allRooms.filter(r => tags.every(t => t.pattern.test(equipmentOf(r))));
+        renderEquipmentTags();
+
+        const floor = document.getElementById('fFloor').value;
         if (floor) currentFloor = floor;
         const floors = [...new Set(rooms.map(r => r.floor))].sort(floorSort);
         if (!floors.includes(currentFloor)) currentFloor = floors[0] ?? null;
@@ -571,6 +621,20 @@
         renderFloorTabs(floors);
         renderPlan();
         if (selectedRoomId) renderDetail();
+    }
+
+    // 設備標籤：括號內是「再勾這個」之後還剩幾間，0 間的標籤變淡
+    function renderEquipmentTags() {
+        const box = document.getElementById('equipTags');
+        box.innerHTML = EQUIPMENT_TAGS.map(t => {
+            const checked = selectedEquipment.has(t.key);
+            const n = checked ? rooms.length : rooms.filter(r => t.pattern.test(equipmentOf(r))).length;
+            return `<label class="equip-tag" title="篩選有「${t.label}」的教室">
+                <input type="checkbox" value="${t.key}" ${checked ? 'checked' : ''}>
+                <span style="${!checked && n === 0 ? 'opacity:.45' : ''}">${t.label} <small>${n}</small></span>
+            </label>`;
+        }).join('');
+        document.getElementById('equipClear').classList.toggle('hidden', selectedEquipment.size === 0);
     }
 
     // ---------- 教室列表 ----------
@@ -841,6 +905,16 @@
     });
     ['fFloor', 'fCapacity', 'fInactive'].forEach(id =>
         document.getElementById(id).addEventListener('change', loadRooms));
+    document.getElementById('equipTags').addEventListener('change', e => {
+        if (e.target.type !== 'checkbox') return;
+        if (e.target.checked) selectedEquipment.add(e.target.value);
+        else selectedEquipment.delete(e.target.value);
+        refreshRooms();
+    });
+    document.getElementById('equipClear').addEventListener('click', () => {
+        selectedEquipment.clear();
+        refreshRooms();
+    });
 
     // ---------- 初始化 ----------
     renderAuth();
