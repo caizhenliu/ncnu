@@ -690,16 +690,49 @@
             </div>`;
 
         if (room.panorama_url && window.pannellum) {
-            viewer = pannellum.viewer('panorama', {
-                type: 'equirectangular',
-                panorama: room.panorama_url,
-                autoLoad: true,
-                autoRotate: -2,
-                showZoomCtrl: true,
-                compass: false,
-                strings: { loadingLabel: '載入中…', loadButtonLabel: '點擊載入全景' }
-            });
+            showPanorama(room.panorama_url);
         }
+    }
+
+    // 顯示 360° 實景。完整全景圖是 2:1；比 2:1 更寬的是「帶狀實景」（手機全景模式拍的照片），
+    // 依寬高比算出垂直視角，並限制不能看到圖片外的區域。
+    // 沒拍滿一圈的照片，在網址後面加上 #haov=水平角度，例如 /static/pano/xxx.jpg#haov=305，
+    // 就只能左右轉到照片的邊緣（自動旋轉到邊緣會折返）。
+    function showPanorama(url) {
+        const haovMatch = /#haov=(\d+(?:\.\d+)?)/.exec(url);
+        const haov = haovMatch ? Math.min(360, Number(haovMatch[1])) : 360;
+        const config = {
+            type: 'equirectangular',
+            panorama: url.split('#')[0],
+            autoLoad: true,
+            autoRotate: -2,
+            showZoomCtrl: true,
+            compass: false,
+            strings: { loadingLabel: '載入中…', loadButtonLabel: '點擊載入全景' }
+        };
+        const probe = new Image();
+        probe.onload = () => {
+            if (!document.getElementById('panorama')) return;   // 使用者已切到別間教室
+            const ratio = probe.naturalWidth / probe.naturalHeight;
+            if (ratio > 2.05 || haov < 360) {
+                const vaov = haov / ratio;
+                // 水平視角上限：要讓「垂直視角」小於圖片的垂直範圍，否則畫面會全黑
+                const box = document.getElementById('panorama');
+                const aspect = box.clientWidth / Math.max(1, box.clientHeight);
+                const rad = Math.PI / 180;
+                const maxHfov = Math.floor(2 * Math.atan(Math.tan(vaov * 0.95 / 2 * rad) * aspect) / rad);
+                Object.assign(config, {
+                    haov, vaov, vOffset: 0,
+                    minPitch: -vaov / 2, maxPitch: vaov / 2,
+                    hfov: maxHfov, minHfov: Math.min(30, maxHfov), maxHfov
+                });
+                if (haov < 360) Object.assign(config, { minYaw: -haov / 2, maxYaw: haov / 2 });
+            }
+            if (viewer) { try { viewer.destroy(); } catch (e) {} }
+            viewer = pannellum.viewer('panorama', config);
+        };
+        probe.onerror = () => { viewer = pannellum.viewer('panorama', config); };
+        probe.src = url;
     }
 
     // ---------- 管理員：新增 / 修改 / 刪除 ----------

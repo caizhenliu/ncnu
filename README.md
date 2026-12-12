@@ -26,5 +26,6 @@
 - 管理員登入後可新增 / 修改 / 刪除教室（仍有排課或借用紀錄的教室只能「停用」，不能刪除）
 - 後端：`rooms.py`（`/api/rooms`）；前端：`rooms.html`；全景照片放在 `static/pano/`，樓層平面圖放在 `static/floorplan/`（B1、1F、2F、3F、4F 皆為實際看板照片）
 - 教室資料：`db/002_rooms_ibs_seed.sql`（來自管院網站）；教室在平面圖上的位置：`db/008_floorplan_positions_v3.sql`
+- 360° 實景：`static/pano/classroom_pano.jpg` 是管院教室的手機全景照片（水平約 305°、垂直約 72°）；還沒有自己實景的教室先套用這張（`db/009_default_classroom_panorama.sql`）。沒拍滿一圈的照片在網址後加 `#haov=角度`，頁面會限制只能轉到照片邊緣
 
 - 管理員帳號admin 123456
