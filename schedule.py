@@ -161,12 +161,14 @@ ADMIN_COURSE_STATUSES = COURSE_STATUSES - {"draft"}
 
 def ensure_teacher_time_available(
     cur,
-    teacher_id: int,
+    teacher_id: Optional[int],
     day_of_week: int,
     start_time: str,
     end_time: str,
     exclude_course_id: Optional[int] = None
 ):
+    if teacher_id is None:
+        return
     cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (teacher_id, day_of_week))
 
     query = """
@@ -204,9 +206,50 @@ def create_schedule_notification(cur, teacher_id: int, course_id: int, course_na
         (teacher_id, course_id, course_name)
     )
 
+def ensure_course_teacher_name_column(cur):
+    cur.execute("ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100)")
+    cur.execute("ALTER TABLE courses ALTER COLUMN teacher_id DROP NOT NULL")
+    cur.execute(
+        """
+        UPDATE courses c
+        SET teacher_name = u.full_name
+        FROM users u
+        WHERE c.teacher_id = u.user_id
+          AND c.teacher_name IS NULL
+        """
+    )
+
+def resolve_teacher_assignment(cur, teacher_id: Optional[int], teacher_name: Optional[str]):
+    name = (teacher_name or "").strip()
+    if teacher_id:
+        cur.execute(
+            "SELECT user_id, full_name FROM users WHERE user_id = %s",
+            (teacher_id,)
+        )
+        account = cur.fetchone()
+        if account:
+            name = name or account["full_name"]
+            return account["user_id"], name
+    if name:
+        cur.execute(
+            """
+            SELECT user_id, full_name
+            FROM users
+            WHERE role = 'teacher'
+              AND account_status = 'approved'
+              AND full_name = %s
+            LIMIT 1
+            """,
+            (name,),
+        )
+        account = cur.fetchone()
+        return (account["user_id"] if account else None), name
+    return None, None
+
 class CourseCreate(BaseModel):
     course_name: str
-    teacher_id: int
+    teacher_id: Optional[int] = None
+    teacher_name: Optional[str] = None
     room_id: Optional[int] = None
     day_of_week: int
     start_time: str
@@ -216,6 +259,7 @@ class CourseCreate(BaseModel):
 class CourseUpdate(BaseModel):
     course_name: Optional[str] = None
     teacher_id: Optional[int] = None
+    teacher_name: Optional[str] = None
     room_id: Optional[int] = None
     day_of_week: Optional[int] = None
     start_time: Optional[str] = None
@@ -234,6 +278,16 @@ def get_schedule_session_user(authorization: Optional[str]):
     user = get_session(authorization[7:])
     if not user:
         raise HTTPException(status_code=401, detail="登入工作階段已失效，請重新登入")
+    if not user.get("full_name"):
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT user_id, username, full_name, role FROM users WHERE user_id = %s",
+                    (user["user_id"],)
+                )
+                account = cur.fetchone()
+        if account:
+            user = dict(account)
     return user
 
 def get_current_schedule_user(authorization: Optional[str] = Header(default=None)):
@@ -346,36 +400,43 @@ def get_schedule_options():
 # 取得所有排課清單（同時把時間格式化為 HH:MM:SS 字串給前端 FullCalendar）
 @router.get("/courses")
 def get_all_courses(current_user: dict = Depends(get_current_schedule_viewer)):
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            query = """
-                SELECT
-                    course_id,
-                    course_name,
-                    teacher_id,
-                    room_id,
-                    day_of_week,
-                    TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
-                    TO_CHAR(end_time, 'HH24:MI:SS') AS end_time,
-                    schedule_status
-                FROM courses
-            """
-            if current_user["role"] == "admin":
-                cur.execute(
-                    f"{query} WHERE schedule_status <> 'draft' "
-                    "ORDER BY day_of_week ASC, start_time ASC"
-                )
-            elif current_user["role"] == "student":
-                cur.execute(
-                    f"{query} WHERE schedule_status = 'assigned' "
-                    "ORDER BY day_of_week ASC, start_time ASC"
-                )
-            else:
-                cur.execute(
-                    f"{query} WHERE teacher_id = %s ORDER BY day_of_week ASC, start_time ASC",
-                    (current_user["user_id"],)
-                )
-            return cur.fetchall()
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                ensure_course_teacher_name_column(cur)
+                query = """
+                    SELECT
+                        course_id,
+                        course_name,
+                        teacher_id,
+                        teacher_name,
+                        room_id,
+                        day_of_week,
+                        TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
+                        TO_CHAR(end_time, 'HH24:MI:SS') AS end_time,
+                        schedule_status
+                    FROM courses
+                """
+                if current_user["role"] == "admin":
+                    cur.execute(
+                        f"{query} WHERE schedule_status <> 'draft' "
+                        "ORDER BY day_of_week ASC, start_time ASC"
+                    )
+                elif current_user["role"] == "student":
+                    cur.execute(
+                        f"{query} WHERE schedule_status = 'assigned' "
+                        "ORDER BY day_of_week ASC, start_time ASC"
+                    )
+                else:
+                    cur.execute(
+                        f"{query} WHERE teacher_id = %s OR "
+                        "LOWER(TRIM(COALESCE(teacher_name, ''))) = LOWER(TRIM(%s)) "
+                        "ORDER BY day_of_week ASC, start_time ASC",
+                        (current_user["user_id"], current_user.get("full_name") or "")
+                    )
+                return cur.fetchall()
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=f"讀取排課資料失敗：{str(error)}")
 
 @router.get("/equipment-items")
 def get_course_equipment_items(current_user: dict = Depends(get_current_schedule_user)):
@@ -510,17 +571,18 @@ def get_admin_application_notifications(current_user: dict = Depends(get_current
                        TO_CHAR(b.end_time, 'HH24:MI') AS end_time
                 FROM bookings b
                 JOIN users u ON u.user_id = b.user_id
-                JOIN rooms r ON r.room_id = b.room_id
+                LEFT JOIN rooms r ON r.room_id = b.room_id
                 WHERE b.review_status = 'pending'
                 ORDER BY b.created_at DESC, b.booking_id DESC
                 """
             )
             for row in cur.fetchall():
+                location = f"「{row['room_code']}」" if row["room_code"] else "「借物品」"
                 items.append({
                     "type": "booking",
                     "id": row["booking_id"],
                     "title": "教室／物品借用申請",
-                    "message": f"{row['borrower_name']}申請「{row['room_code']}」{row['booking_date']} {row['start_time']}–{row['end_time']}：{row['purpose']}",
+                    "message": f"{row['borrower_name']}申請{location}{row['booking_date']} {row['start_time']}–{row['end_time']}：{row['purpose']}",
                     "created_at": row["created_at"],
                 })
 
@@ -616,24 +678,32 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            ensure_course_teacher_name_column(cur)
+            teacher_id = data.teacher_id
+            teacher_name = data.teacher_name
+            if current_user["role"] == "teacher":
+                teacher_id = current_user["user_id"]
+                teacher_name = current_user["full_name"]
+            elif current_user["role"] == "admin":
+                teacher_id, teacher_name = resolve_teacher_assignment(cur, data.teacher_id, data.teacher_name)
             ensure_teacher_time_available(
                 cur,
-                data.teacher_id,
+                teacher_id,
                 data.day_of_week,
                 data.start_time,
                 data.end_time
             )
             cur.execute(
                 """
-                INSERT INTO courses (course_name, teacher_id, room_id, day_of_week, start_time, end_time, schedule_status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO courses (course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, schedule_status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING course_id
                 """,
-                (data.course_name, data.teacher_id, data.room_id, data.day_of_week, data.start_time, data.end_time, schedule_status)
+                (data.course_name, teacher_id, teacher_name, data.room_id, data.day_of_week, data.start_time, data.end_time, schedule_status)
             )
             new_id = cur.fetchone()["course_id"]
-            if current_user["role"] == "admin" and schedule_status == "assigned":
-                create_schedule_notification(cur, data.teacher_id, new_id, data.course_name)
+            if current_user["role"] == "admin" and schedule_status == "assigned" and teacher_id is not None:
+                create_schedule_notification(cur, teacher_id, new_id, data.course_name)
             conn.commit()
 
     return {"message": "排課新增成功", "course_id": new_id}
@@ -702,9 +772,10 @@ def update_course(
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            ensure_course_teacher_name_column(cur)
             cur.execute(
                 """
-                SELECT course_name, teacher_id, day_of_week, start_time, end_time, schedule_status
+                SELECT course_name, teacher_id, teacher_name, day_of_week, start_time, end_time, schedule_status
                 FROM courses
                 WHERE course_id = %s
                 FOR UPDATE
@@ -728,6 +799,14 @@ def update_course(
             elif "schedule_status" in fields and fields["schedule_status"] not in ADMIN_COURSE_STATUSES:
                 raise HTTPException(status_code=400, detail="管理員排課狀態不正確")
 
+            if current_user["role"] == "admin" and "teacher_name" in fields:
+                teacher_id, teacher_name = resolve_teacher_assignment(
+                    cur,
+                    fields.get("teacher_id"),
+                    fields["teacher_name"]
+                )
+                fields["teacher_id"] = teacher_id
+                fields["teacher_name"] = teacher_name
             teacher_id = fields.get("teacher_id", course["teacher_id"])
             day_of_week = fields.get("day_of_week", course["day_of_week"])
             start_time = fields.get("start_time", str(course["start_time"]))
@@ -769,6 +848,7 @@ def update_course(
             updated = cur.fetchone()
             if (
                 current_user["role"] == "admin"
+                and teacher_id is not None
                 and fields.get("schedule_status", course["schedule_status"]) == "assigned"
                 and (
                     course["schedule_status"] != "assigned"

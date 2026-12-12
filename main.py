@@ -27,7 +27,10 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/")
 def serve_frontend():
-    return FileResponse("schedule.html")
+    return FileResponse(
+        "schedule.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
 
 @app.get("/rooms")
 def serve_rooms_page():
@@ -37,7 +40,10 @@ def serve_rooms_page():
 @app.get("/bookings")
 def serve_bookings_page():
     # 模組二：空間/物品預約借用（需登入）
-    return FileResponse("bookings.html")
+    return FileResponse(
+        "bookings.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
 
 @app.get("/account-review")
 def serve_account_review_page():

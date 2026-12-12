@@ -107,6 +107,49 @@ def review_user(user_id: int, data: ReviewUserRequest):
                 (data.account_status, user_id)
             )
             updated = cur.fetchone()
+            if (
+                updated
+                and data.account_status == "approved"
+                and updated["role"] == "teacher"
+            ):
+                cur.execute("ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100)")
+                cur.execute("ALTER TABLE courses ALTER COLUMN teacher_id DROP NOT NULL")
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS schedule_notifications (
+                        notification_id SERIAL PRIMARY KEY,
+                        teacher_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                        course_id INT NOT NULL,
+                        course_name VARCHAR(100) NOT NULL,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        read_at TIMESTAMP
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    UPDATE courses
+                    SET teacher_id = %s
+                    WHERE LOWER(TRIM(COALESCE(teacher_name, ''))) = LOWER(TRIM(%s))
+                    """,
+                    (updated["user_id"], updated["full_name"])
+                )
+                cur.execute(
+                    """
+                    INSERT INTO schedule_notifications (teacher_id, course_id, course_name)
+                    SELECT c.teacher_id, c.course_id, c.course_name
+                    FROM courses c
+                    WHERE c.teacher_id = %s
+                      AND c.schedule_status = 'assigned'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM schedule_notifications n
+                          WHERE n.teacher_id = c.teacher_id
+                            AND n.course_id = c.course_id
+                      )
+                    """,
+                    (updated["user_id"],)
+                )
             conn.commit()
 
     if not updated:

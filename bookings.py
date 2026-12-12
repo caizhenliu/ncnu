@@ -11,7 +11,7 @@ DEFAULT_BORROW_ITEMS = ["鑰匙", "投影筆", "筆電", "無線麥克風", "延
 
 
 class BookingCreate(BaseModel):
-    room_id: int
+    room_id: Optional[int] = None
     booking_date: date
     start_time: str
     end_time: str
@@ -234,7 +234,7 @@ def get_booking_records(current_user: dict = Depends(get_current_user)):
                     TO_CHAR(b.returned_at, 'YYYY-MM-DD HH24:MI') AS returned_at,
                     TO_CHAR(b.created_at, 'YYYY-MM-DD HH24:MI') AS created_at
                 FROM bookings b
-                JOIN rooms r ON b.room_id = r.room_id
+                LEFT JOIN rooms r ON b.room_id = r.room_id
                 JOIN users u ON b.user_id = u.user_id
                 LEFT JOIN users rev ON b.reviewed_by = rev.user_id
             """
@@ -294,22 +294,26 @@ def get_booking_records(current_user: dict = Depends(get_current_user)):
 def create_booking(data: BookingCreate, current_user: dict = Depends(get_current_user)):
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+    if data.room_id is None and not data.borrowed_items:
+        raise HTTPException(status_code=400, detail="純借物品時請至少選擇一項物品")
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
-            room = cur.fetchone()
-            if not room or not room["is_active"]:
-                raise HTTPException(status_code=400, detail="該教室不存在或目前已停用")
+            cur.execute("ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL")
+            if data.room_id is not None:
+                cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
+                room = cur.fetchone()
+                if not room or not room["is_active"]:
+                    raise HTTPException(status_code=400, detail="該教室不存在或目前已停用")
 
-            check_time_conflict(
-                cur,
-                data.room_id,
-                data.booking_date,
-                data.start_time,
-                data.end_time,
-                own_teacher_id=current_user["user_id"],
-            )
+                check_time_conflict(
+                    cur,
+                    data.room_id,
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                    own_teacher_id=current_user["user_id"],
+                )
 
             cur.execute(
                 """
