@@ -442,7 +442,7 @@
         localStorage.removeItem('se_token');
     }
     const FLOOR_ORDER = ['B1', '1F', '2F', '3F', '4F', '5F'];
-    // 管院各樓層實際平面圖（現場樓層簡介看板照片，已裁切）；沒有照片的樓層顯示示意圖
+    // 管院各樓層實際平面圖（現場樓層簡介看板照片，已拉正並裁掉外框）；沒有照片的樓層顯示示意圖
     // 原始照片與舊版平面圖備份在 static/floorplan/original/
     const FLOOR_PLAN_IMAGES = {
         'B1': '/static/floorplan/B1.jpg',
