@@ -406,6 +406,15 @@
         .fc-event.schedule-readonly { cursor: pointer; }
         .fc-event.schedule-equipment-event { cursor: pointer; }
 
+        .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+        .week-jump-label { display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: bold; color: #7A6A5E; margin-right: 2px; }
+        button.week-jump-chip {
+            padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: bold;
+            background: #FFFDF8; color: var(--accent-pink-dark); border: 1px solid #E2D9C3;
+        }
+        button.week-jump-chip:hover { background: #EEF3F3; border-color: var(--accent-pink); }
+        .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: #7A6A5E; }
+        .week-jump-date input { width: auto; padding: 5px 8px; border: 1px solid #E2D9C3; border-radius: 8px; font-family: inherit; }
         .calendar-toolbar {
             display: grid;
             grid-template-columns: 1fr auto 1fr;
@@ -753,6 +762,17 @@
                     <button type="button" class="btn-secondary" onclick="changeCalendarWeek(1)" aria-label="下一週">下一週</button>
                 </div>
                 <h3 id="calendarWeekTitle" aria-live="polite"></h3>
+            </div>
+            <div class="week-jump" role="group" aria-label="快速跳到之後的週次">
+                <span class="week-jump-label"><i class="ic ic-calendar" aria-hidden="true"></i>跳到</span>
+                <button type="button" class="week-jump-chip" onclick="jumpCalendarMonths(1)">1 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpCalendarMonths(2)">2 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpCalendarMonths(3)">3 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpCalendarMonths(6)">半年後</button>
+                <label class="week-jump-date">
+                    <span>或選日期</span>
+                    <input type="date" id="calendarJumpDate" onchange="jumpCalendarToDate(this.value)" aria-label="選擇要查看的日期">
+                </label>
             </div>
             <div id="calendar"></div>
         </div>
@@ -2149,10 +2169,31 @@
 
     function changeCalendarWeek(offset) {
         if (calendarInstance) calendarInstance.incrementDate({ weeks: offset });
+        document.getElementById('calendarJumpDate').value = '';   // 日期框不再對應目前週次，清空
     }
 
     function goToCurrentCalendarWeek() {
         if (calendarInstance) calendarInstance.today();
+        document.getElementById('calendarJumpDate').value = '';
+    }
+
+    // 快速跳到幾個月後的同一天（目標月份沒有這一天時，改用該月最後一天，例如 1/31 + 1 個月 → 2/28）
+    function jumpCalendarMonths(months) {
+        const today = new Date();
+        const target = new Date(today.getFullYear(), today.getMonth() + months, 1);
+        const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+        target.setDate(Math.min(today.getDate(), lastDay));
+        if (calendarInstance) calendarInstance.gotoDate(target);
+        const pad = n => String(n).padStart(2, '0');
+        document.getElementById('calendarJumpDate').value =
+            `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`;
+    }
+
+    // 跳到選擇的日期所在的那一週
+    function jumpCalendarToDate(value) {
+        if (!value || !calendarInstance) return;
+        const [y, m, d] = value.split('-').map(Number);
+        calendarInstance.gotoDate(new Date(y, m - 1, d));
     }
 
     function updateCalendarWeekTitle(dateInfo) {
