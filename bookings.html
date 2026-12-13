@@ -365,7 +365,7 @@
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-notify1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-wave1">
     <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
 </head>
 <body>
@@ -380,7 +380,42 @@
 </header>
 
 <div class="auth-wrapper" id="authSection">
+    <div class="auth-shell">
+        <!-- 暨南大學品牌區（校徽為學校官方圖檔；山景為自繪示意圖） -->
+        <aside class="auth-brand" aria-label="國立暨南國際大學 管理學院">
+            <div class="auth-brand-top">
+                <span class="auth-emblem"><img src="/static/ncnu-emblem.png" alt="國立暨南國際大學校徽" width="48" height="48"></span>
+                <div>
+                    <p class="auth-school-zh">國立暨南國際大學</p>
+                    <p class="auth-school-en">National Chi Nan University</p>
+                </div>
+            </div>
+            <div class="auth-brand-title">
+                <small>NCNU ・ College of Management</small>
+                <h2>管理學院<br>課務系統</h2>
+                <p>學期排課、教室空間查詢與借用，<br>一個帳號就能完成。</p>
+            </div>
+            <ul class="auth-features">
+                <li><i class="ic ic-calendar-days" aria-hidden="true"></i>學期課程排課</li>
+                <li><i class="ic ic-building" aria-hidden="true"></i>管院空間查詢・360° 實景</li>
+                <li><i class="ic ic-package" aria-hidden="true"></i>空間／物品預約借用</li>
+            </ul>
+            <p class="auth-location">南投 ・ 埔里</p>
+            <div class="auth-mountains" aria-hidden="true">
+                <svg class="auth-wave w1" viewBox="0 0 960 150" preserveAspectRatio="none"><path d="M0 52 C80 26 160 26 240 52 C320 78 400 78 480 52 C560 26 640 26 720 52 C800 78 880 78 960 52 V150 H0 Z" fill="rgba(237,230,211,0.20)"/></svg>
+                <svg class="auth-wave w2" viewBox="0 0 960 150" preserveAspectRatio="none"><path d="M0 80 C80 98 160 98 240 80 C320 62 400 62 480 80 C560 98 640 98 720 80 C800 62 880 62 960 80 V150 H0 Z" fill="rgba(154,181,184,0.42)"/></svg>
+                <svg class="auth-wave w3" viewBox="0 0 960 150" preserveAspectRatio="none"><path d="M0 108 C80 96 160 96 240 108 C320 120 400 120 480 108 C560 96 640 96 720 108 C800 120 880 120 960 108 V150 H0 Z" fill="rgba(237,230,211,0.88)"/></svg>
+                <svg class="auth-wave w4" viewBox="0 0 960 150" preserveAspectRatio="none"><path d="M0 134 C80 140 160 140 240 134 C320 128 400 128 480 134 C560 140 640 140 720 134 C800 128 880 128 960 134 V150 H0 Z" fill="#F5F1E8"/></svg>
+            </div>
+        </aside>
+
     <div class="card">
+        <div class="auth-card-head">
+            <p>WELCOME</p>
+            <strong>歡迎使用課務系統</strong>
+            <span>請登入帳號，或申請註冊新帳號。</span>
+        </div>
+
         <div class="auth-tabs">
             <div class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">帳號登入</div>
             <div class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">申請註冊</div>
@@ -431,6 +466,7 @@
         <div class="visitor-login-option">
             <button type="button" class="visitor-login-button" onclick="openVisitorView()">我是訪客</button>
         </div>
+    </div>
     </div>
 </div>
 
