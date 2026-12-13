@@ -499,13 +499,13 @@
             </section>
         </div>
         <div id="adminNotificationWrapper" class="notification-wrapper" style="display:none;">
-            <button type="button" id="adminNotificationBell" class="notification-bell" aria-label="排課申請通知" aria-expanded="false" aria-controls="adminNotificationPanel" onclick="toggleAdminNotifications()">
+            <button type="button" id="adminNotificationBell" class="notification-bell" aria-label="申請通知（帳號與排課）" aria-expanded="false" aria-controls="adminNotificationPanel" onclick="toggleAdminNotifications()">
                 <span aria-hidden="true">🔔</span>
                 <span id="adminNotificationCount" class="notification-count" hidden></span>
             </button>
-            <section id="adminNotificationPanel" class="notification-panel" aria-label="排課申請通知清單" hidden>
+            <section id="adminNotificationPanel" class="notification-panel" aria-label="申請通知清單" hidden>
                 <div class="notification-panel-header">
-                    <strong>排課申請通知</strong>
+                    <strong>申請通知（帳號與排課）</strong>
                     <button type="button" id="adminNotificationMarkRead" class="notification-mark-read" onclick="markAllAdminNotificationsRead()">全部標為已讀</button>
                 </div>
                 <div id="adminNotificationList" aria-live="polite"></div>
@@ -551,6 +551,10 @@
             <div class="form-group">
                 <label>設定密碼</label>
                 <input type="password" id="regPassword" placeholder="請設定密碼" required>
+            </div>
+            <div class="form-group">
+                <label>確認密碼</label>
+                <input type="password" id="regConfirmPassword" placeholder="請再次輸入密碼" required oninput="this.setCustomValidity('')">
             </div>
             <div class="form-group">
                 <label>真實姓名</label>
@@ -1103,9 +1107,19 @@
 
     async function handleRegister(e) {
         e.preventDefault();
+        const password = document.getElementById('regPassword').value;
+        const confirmPassword = document.getElementById('regConfirmPassword').value;
+        if (password !== confirmPassword) {
+            document.getElementById('regConfirmPassword').setCustomValidity('兩次輸入的密碼不一致');
+            document.getElementById('regConfirmPassword').reportValidity();
+            document.getElementById('regConfirmPassword').focus();
+            return;
+        }
+        document.getElementById('regConfirmPassword').setCustomValidity('');
         const payload = {
             username: document.getElementById('regUsername').value.trim(),
-            password_hash: document.getElementById('regPassword').value,
+            password_hash: password,
+            confirm_password: confirmPassword,
             full_name: document.getElementById('regFullName').value.trim(),
             email: document.getElementById('regEmail').value.trim(),
             role: document.getElementById('regRole').value
@@ -1357,7 +1371,7 @@
         if (adminApplicationNotifications.length === 0) {
             const emptyMessage = document.createElement('p');
             emptyMessage.className = 'notification-empty';
-            emptyMessage.textContent = '目前沒有待審核申請。';
+            emptyMessage.textContent = '目前沒有待審核的帳號或排課申請。';
             list.appendChild(emptyMessage);
             return;
         }

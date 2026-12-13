@@ -13,6 +13,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     username: str
     password_hash: str
+    confirm_password: Optional[str] = None
     full_name: str
     email: str
     role: str = "student"
@@ -51,6 +52,10 @@ def logout(authorization: Optional[str] = Header(default=None)):
 
 @router.post("/register")
 def register(data: RegisterRequest):
+    if not data.password_hash:
+        raise HTTPException(status_code=400, detail="密碼不可為空")
+    if data.confirm_password is not None and data.password_hash != data.confirm_password:
+        raise HTTPException(status_code=400, detail="兩次輸入的密碼不一致")
     if data.role not in ("teacher", "student"):
         raise HTTPException(status_code=400, detail="註冊身分僅限 teacher 或 student")
 
