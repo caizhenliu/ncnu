@@ -475,8 +475,8 @@
             background-color: #B3E5FC !important;
         }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css">
-    <script src="/static/module-navigation.js" defer></script>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
+    <script src="/static/module-navigation.js?v=20261213-4" defer></script>
 </head>
 <body>
 
@@ -1418,6 +1418,12 @@
         }
     }
 
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && getCurrentUser()?.role === 'admin') {
+            refreshAdminNotifications();
+        }
+    });
+
     function checkAuthAndRender() {
         let user = getCurrentUser();
         if (user && !localStorage.getItem('se_token')) {
@@ -1604,7 +1610,7 @@
         if (user.role === 'admin' && getCurrentUser()?.user_id === user.user_id) {
             await refreshAdminNotifications();
             if (getCurrentUser()?.user_id === user.user_id) {
-                teacherNotificationRefreshTimer = window.setInterval(refreshAdminNotifications, 30000);
+                teacherNotificationRefreshTimer = window.setInterval(refreshAdminNotifications, 10000);
             }
         }
     }

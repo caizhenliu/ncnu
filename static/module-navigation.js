@@ -106,12 +106,68 @@
     panel.appendChild(accountReviewLink);
 
     navigation.appendChild(panel);
+
+    const notificationWrapper = document.createElement('div');
+    notificationWrapper.className = 'module-admin-notifications';
+    notificationWrapper.id = 'moduleAdminNotificationWrapper';
+    notificationWrapper.style.display = 'none';
+
+    const notificationBell = document.createElement('button');
+    notificationBell.type = 'button';
+    notificationBell.className = 'module-notification-bell';
+    notificationBell.id = 'moduleAdminNotificationBell';
+    notificationBell.style.setProperty('box-sizing', 'border-box');
+    notificationBell.style.setProperty('width', '58px', 'important');
+    notificationBell.style.setProperty('min-width', '58px', 'important');
+    notificationBell.style.setProperty('max-width', '58px', 'important');
+    notificationBell.style.setProperty('height', '44px', 'important');
+    notificationBell.style.setProperty('min-height', '44px', 'important');
+    notificationBell.style.setProperty('max-height', '44px', 'important');
+    notificationBell.style.setProperty('padding', '7px 10px', 'important');
+    notificationBell.style.setProperty('font-size', '1.15rem');
+    notificationBell.style.setProperty('line-height', '1');
+    notificationBell.setAttribute('aria-label', '申請通知（帳號與排課）');
+    notificationBell.setAttribute('aria-expanded', 'false');
+    notificationBell.setAttribute('aria-controls', 'moduleAdminNotificationPanel');
+    notificationBell.innerHTML = '<span aria-hidden="true">🔔</span><span class="module-notification-count" id="moduleAdminNotificationCount" hidden></span>';
+
+    const notificationPanel = document.createElement('section');
+    notificationPanel.className = 'module-notification-panel';
+    notificationPanel.id = 'moduleAdminNotificationPanel';
+    notificationPanel.setAttribute('aria-label', '申請通知清單');
+    notificationPanel.hidden = true;
+
+    const notificationHeader = document.createElement('div');
+    notificationHeader.className = 'module-notification-header';
+    const notificationTitle = document.createElement('strong');
+    notificationTitle.textContent = '申請通知（帳號與排課）';
+    const markReadButton = document.createElement('button');
+    markReadButton.type = 'button';
+    markReadButton.className = 'module-notification-mark-read';
+    markReadButton.textContent = '全部標為已讀';
+    notificationHeader.append(notificationTitle, markReadButton);
+
+    const notificationList = document.createElement('div');
+    notificationList.id = 'moduleAdminNotificationList';
+    notificationList.setAttribute('aria-live', 'polite');
+    notificationPanel.append(notificationHeader, notificationList);
+    notificationWrapper.append(notificationBell, notificationPanel);
+
     header.insertBefore(navigation, header.firstChild);
+    if (window.location.pathname !== '/' && !document.getElementById('adminNotificationWrapper')) {
+        const userBar = header.querySelector('.user-bar');
+        if (userBar) {
+            userBar.insertBefore(notificationWrapper, userBar.lastElementChild);
+        } else {
+            header.insertBefore(notificationWrapper, null);
+        }
+    }
 
     function setModuleNavigationVisible(isVisible) {
         navigation.style.display = isVisible ? '' : 'none';
         document.body.classList.toggle('module-user-authenticated', isVisible);
         if (!isVisible) closeModuleMenu();
+        else window.refreshModuleAdminNotifications?.();
     }
 
     let hasUser = false;
@@ -172,6 +228,143 @@
 
     window.toggleModuleMenu = toggleModuleMenu;
     window.closeModuleMenu = closeModuleMenu;
+
+    let adminNotifications = [];
+    let notificationRefreshTimer = null;
+
+    function getCurrentUser() {
+        try {
+            return JSON.parse(localStorage.getItem('se_user') || 'null');
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function getReadNotificationIds() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem('se_admin_schedule_read_notifications') || '[]'));
+        } catch (error) {
+            return new Set();
+        }
+    }
+
+    function closeAdminNotificationPanel() {
+        notificationPanel.hidden = true;
+        notificationBell.setAttribute('aria-expanded', 'false');
+    }
+
+    function openAdminNotification(notification) {
+        closeAdminNotificationPanel();
+        if (notification.type === 'account') {
+            window.location.href = '/account-review';
+        } else if (notification.type === 'booking' || notification.type === 'equipment') {
+            window.location.href = '/bookings';
+        } else if (notification.type === 'course') {
+            window.location.href = '/';
+        }
+    }
+
+    function renderAdminNotifications() {
+        const readIds = getReadNotificationIds();
+        const unread = adminNotifications.filter(
+            item => !readIds.has(`${item.type}:${item.id}`)
+        );
+        const count = document.getElementById('moduleAdminNotificationCount');
+        count.textContent = unread.length > 99 ? '99+' : String(unread.length);
+        count.hidden = unread.length === 0;
+        markReadButton.hidden = unread.length === 0;
+
+        notificationList.replaceChildren();
+        if (adminNotifications.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'module-notification-empty';
+            empty.textContent = '目前沒有待審核的帳號或排課申請。';
+            notificationList.appendChild(empty);
+            return;
+        }
+
+        adminNotifications.forEach(notification => {
+            const key = `${notification.type}:${notification.id}`;
+            const item = document.createElement('article');
+            item.className = `module-notification-item${readIds.has(key) ? '' : ' unread'}`;
+            const title = document.createElement('strong');
+            title.textContent = notification.title;
+            const message = document.createElement('p');
+            message.textContent = notification.message;
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'module-notification-action';
+            action.textContent = '前往審核';
+            action.addEventListener('click', () => openAdminNotification(notification));
+            const time = document.createElement('time');
+            const createdAt = new Date(notification.created_at);
+            if (!Number.isNaN(createdAt.getTime())) {
+                time.dateTime = createdAt.toISOString();
+                time.textContent = createdAt.toLocaleString('zh-TW');
+            }
+            item.append(title, message, time, action);
+            notificationList.appendChild(item);
+        });
+    }
+
+    async function refreshAdminNotifications() {
+        const user = getCurrentUser();
+        if (user?.role !== 'admin') {
+            notificationWrapper.style.display = 'none';
+            return;
+        }
+        notificationWrapper.style.display = 'block';
+        const token = localStorage.getItem('se_token');
+        if (!token) return;
+
+        try {
+            const response = await fetch('/api/schedules/admin/application-notifications', {
+                headers: { Authorization: `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            if (!response.ok) return;
+            const result = await response.json();
+            adminNotifications = result.notifications || [];
+            renderAdminNotifications();
+        } catch (error) {
+            console.error('讀取管理員申請通知失敗：', error);
+        }
+    }
+
+    notificationBell.addEventListener('click', () => {
+        const isOpening = notificationPanel.hidden;
+        notificationPanel.hidden = !isOpening;
+        notificationBell.setAttribute('aria-expanded', String(isOpening));
+        if (isOpening) refreshAdminNotifications();
+    });
+
+    document.addEventListener('click', event => {
+        if (!notificationPanel.hidden && !notificationWrapper.contains(event.target)) {
+            closeAdminNotificationPanel();
+        }
+    });
+
+    markReadButton.addEventListener('click', () => {
+        localStorage.setItem(
+            'se_admin_schedule_read_notifications',
+            JSON.stringify(adminNotifications.map(item => `${item.type}:${item.id}`))
+        );
+        renderAdminNotifications();
+    });
+
+    window.refreshModuleAdminNotifications = refreshAdminNotifications;
+    window.addEventListener('storage', event => {
+        if (event.key === 'se_user' || event.key === 'se_token') {
+            refreshAdminNotifications();
+        }
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshAdminNotifications();
+    });
+    refreshAdminNotifications();
+    if (notificationRefreshTimer === null) {
+        notificationRefreshTimer = window.setInterval(refreshAdminNotifications, 10000);
+    }
 
     document.addEventListener('click', event => {
         if (!navigation.contains(event.target)) closeModuleMenu();

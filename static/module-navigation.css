@@ -18,10 +18,126 @@
     gap: 10px;
 }
 
+.module-app-header .module-notification-bell {
+    box-sizing: border-box;
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px;
+    padding: 7px 10px !important;
+    border-radius: 12px;
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
 .module-navigation {
     position: relative;
     z-index: 2201;
     flex: 0 0 auto;
+}
+
+.module-admin-notifications {
+    position: relative;
+    z-index: 2201;
+    flex: 0 0 auto;
+}
+
+.module-notification-bell {
+    position: relative;
+    display: grid;
+    width: 58px;
+    height: 58px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(92, 64, 51, 0.12);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 3px 9px rgba(74, 59, 50, 0.12);
+    cursor: pointer;
+}
+
+.module-notification-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #E53935;
+    color: #FFF;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
+.module-notification-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(380px, calc(100vw - 24px));
+    max-height: 420px;
+    overflow-y: auto;
+    border: 1px solid var(--border-soft, #F3E5AB);
+    border-radius: 16px;
+    background: #FFF;
+    box-shadow: 0 12px 30px rgba(74, 59, 50, 0.18);
+    padding: 14px;
+}
+
+.module-notification-panel[hidden] {
+    display: none;
+}
+
+.module-notification-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-soft, #F3E5AB);
+}
+
+.module-notification-mark-read,
+.module-notification-action {
+    border: 0;
+    border-radius: 7px;
+    background: #F8BBD0;
+    color: #4A3B32;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.module-notification-item {
+    padding: 10px;
+    border: 1px solid #EEE;
+    border-radius: 10px;
+    margin-top: 8px;
+}
+
+.module-notification-item.unread {
+    background: #FFF3E0;
+}
+
+.module-notification-item p {
+    margin: 4px 0;
+    font-size: 0.88rem;
+}
+
+.module-notification-item time,
+.module-notification-empty {
+    display: block;
+    color: #76675F;
+    font-size: 0.78rem;
+}
+
+.module-notification-action {
+    margin-top: 6px;
 }
 
 .module-menu-trigger {
