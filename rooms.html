@@ -306,8 +306,8 @@
     <h1>📅暨大管理學院課務系統</h1>
     <div class="user-bar">
         <span id="userInfo" class="hidden"></span>
-        <!-- 租借：預約借用頁沒登入時會先顯示登入畫面，登入後直接留在 /bookings -->
-        <button id="btnBooking" class="btn-small" onclick="window.location.href='/bookings'">📦 租借</button>
+        <!-- 租借：已登入直接進預約借用頁；沒登入先跳出登入小視窗，登入後再進 /bookings -->
+        <button id="btnBooking" class="btn-small" onclick="openBooking()">📦 租借</button>
         <button id="btnLogin" class="btn-secondary btn-small" onclick="window.location.href='/'">登入</button>
         <button id="btnLogout" class="btn-secondary btn-small hidden" onclick="logout()">登出</button>
     </div>
@@ -435,6 +435,29 @@
     </div>
 </div>
 
+<!-- 租借前登入對話框 -->
+<div class="modal-backdrop" id="bookingLoginModal">
+    <div class="modal" style="max-width:400px;">
+        <h3>📦 登入後查看租借</h3>
+        <div class="placeholder-hint" style="margin:0 0 14px;">空間／物品預約借用需要登入，登入後會直接帶你到預約借用頁。</div>
+        <div class="msg" id="bookingLoginMsg"></div>
+        <form onsubmit="handleBookingLogin(event)">
+            <div class="form-group">
+                <label for="bookingUsername">帳號</label>
+                <input id="bookingUsername" required autocomplete="username" placeholder="學號或教師/管理員帳號">
+            </div>
+            <div class="form-group">
+                <label for="bookingPassword">密碼</label>
+                <input id="bookingPassword" type="password" required autocomplete="current-password">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="closeModal('bookingLoginModal')">取消</button>
+                <button type="submit">登入</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     const API = '/api';
     // 從登入頁按「我是訪客」會進到 /rooms?visitor=1：清掉登入狀態後把網址換回 /rooms，
@@ -516,6 +539,38 @@
         document.getElementById('btnAdd').classList.toggle('hidden', !admin);
         document.getElementById('inactiveRow').classList.toggle('hidden', !admin);
         if (!admin) document.getElementById('fInactive').checked = false;
+    }
+
+    // ---------- 租借 ----------
+    function openBooking() {
+        if (getUser() && localStorage.getItem('se_token')) {
+            window.location.href = '/bookings';
+            return;
+        }
+        document.getElementById('bookingLoginMsg').className = 'msg';
+        openModal('bookingLoginModal');
+        document.getElementById('bookingUsername').focus();
+    }
+
+    async function handleBookingLogin(e) {
+        e.preventDefault();
+        const msg = document.getElementById('bookingLoginMsg');
+        try {
+            const data = await api('/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({
+                    username: document.getElementById('bookingUsername').value.trim(),
+                    password: document.getElementById('bookingPassword').value
+                })
+            });
+            // 與其他模組共用登入狀態（預約借用頁需要 se_user 和 se_token）
+            localStorage.setItem('se_user', JSON.stringify(data.user));
+            localStorage.setItem('se_token', data.token);
+            window.location.href = '/bookings';
+        } catch (err) {
+            msg.textContent = err.message;
+            msg.className = 'msg error';
+        }
     }
 
     // 登出後回到主頁面（登入頁），和其他模組一致
