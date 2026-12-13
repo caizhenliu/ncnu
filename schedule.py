@@ -589,8 +589,8 @@ def get_admin_application_notifications(current_user: dict = Depends(get_current
             ensure_course_equipment_requests_table(cur)
             cur.execute(
                 """
-                SELECT request_id, course_name, room_code, booking_date,
-                       start_time, end_time, borrowed_items, purpose, created_at,
+                SELECT e.request_id, e.course_name, e.room_code, e.booking_date,
+                       e.start_time, e.end_time, e.borrowed_items, e.purpose, e.created_at,
                        u.full_name AS teacher_name
                 FROM schedule_equipment_requests e
                 JOIN users u ON u.user_id = e.teacher_id

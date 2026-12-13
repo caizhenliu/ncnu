@@ -476,9 +476,10 @@
         }
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
-    <script src="/static/module-navigation.js?v=20261213-bell1" defer></script>
+    <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-bell1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-notify1">
     <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
 </head>
 <body>
@@ -1416,6 +1417,7 @@
             const result = await response.json();
             adminApplicationNotifications = result.notifications || [];
             renderAdminNotifications();
+            window.ReviewToast?.notify(adminApplicationNotifications);   // 有新的待審核就跳出通知
         } catch (error) {
             console.error('讀取管理員申請通知失敗：', error);
         }

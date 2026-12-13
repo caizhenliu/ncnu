@@ -308,6 +308,8 @@
     }
 
     async function refreshAdminNotifications() {
+        // 排課頁（/）有自己的通知鈴鐺，這裡的鈴鐺沒有放進頁面，就不用重複抓資料（否則會找不到元素而報錯）
+        if (!notificationWrapper.isConnected) return;
         const user = getCurrentUser();
         if (user?.role !== 'admin') {
             notificationWrapper.style.display = 'none';
@@ -326,6 +328,7 @@
             const result = await response.json();
             adminNotifications = result.notifications || [];
             renderAdminNotifications();
+            window.ReviewToast?.notify(adminNotifications);   // 有新的待審核就跳出通知
         } catch (error) {
             console.error('讀取管理員申請通知失敗：', error);
         }
