@@ -35,7 +35,11 @@ def serve_frontend():
 @app.get("/rooms")
 def serve_rooms_page():
     # 模組一：管院空間查詢（不須登入即可瀏覽）
-    return FileResponse("rooms.html")
+    # 不讓瀏覽器快取，頁面更新後（例如登出改回主頁面）使用者馬上拿到新版
+    return FileResponse(
+        "rooms.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
 
 @app.get("/bookings")
 def serve_bookings_page():
