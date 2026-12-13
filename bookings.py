@@ -300,6 +300,28 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL")
+
+            # 防連點與重複預約檢查
+            cur.execute(
+                """
+                SELECT booking_id, room_id, borrowed_items,
+                       TO_CHAR(start_time, 'HH24:MI') AS s,
+                       TO_CHAR(end_time, 'HH24:MI') AS e
+                FROM bookings
+                WHERE user_id = %s
+                  AND booking_date = %s
+                  AND review_status IN ('pending', 'approved')
+                  AND start_time < %s::time
+                  AND end_time > %s::time
+                FOR UPDATE
+                """,
+                (current_user["user_id"], data.booking_date, data.end_time, data.start_time),
+            )
+            for eb in cur.fetchall():
+                if eb["room_id"] == data.room_id and sorted(eb["borrowed_items"] or []) == sorted(data.borrowed_items or []):
+                    raise HTTPException(status_code=409, detail="請勿重複送出！您在此時段已有相同的預約申請。")
+                if data.room_id is not None and eb["room_id"] == data.room_id:
+                    raise HTTPException(status_code=409, detail=f"您於 {data.booking_date} {eb['s']}~{eb['e']} 已有該教室的預約申請，請勿重複送出！")
             if data.room_id is not None:
                 cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
                 room = cur.fetchone()
