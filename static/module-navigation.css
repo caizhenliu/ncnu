@@ -81,7 +81,7 @@
     width: min(380px, calc(100vw - 24px));
     max-height: 420px;
     overflow-y: auto;
-    border: 1px solid var(--border-soft, #F3E5AB);
+    border: 1px solid var(--border-soft, #E2D9C3);
     border-radius: 16px;
     background: #FFF;
     box-shadow: 0 12px 30px rgba(74, 59, 50, 0.18);
@@ -98,15 +98,15 @@
     justify-content: space-between;
     gap: 10px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--border-soft, #F3E5AB);
+    border-bottom: 1px solid var(--border-soft, #E2D9C3);
 }
 
 .module-notification-mark-read,
 .module-notification-action {
     border: 0;
     border-radius: 7px;
-    background: #F8BBD0;
-    color: #4A3B32;
+    background: #9AB5B8;
+    color: #3E3128;
     padding: 5px 8px;
     cursor: pointer;
     font-size: 0.78rem;
@@ -149,7 +149,7 @@
     border: 1px solid rgba(92, 64, 51, 0.12);
     border-radius: 18px;
     background: rgba(255, 255, 255, 0.95);
-    color: var(--text-dark, #4A3B32);
+    color: var(--text-dark, #3E3128);
     box-shadow: 0 3px 9px rgba(74, 59, 50, 0.12);
     cursor: pointer;
     transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
@@ -162,7 +162,7 @@
 }
 
 .module-menu-trigger:focus-visible {
-    outline: 3px solid var(--accent-pink-dark, #EC407A);
+    outline: 3px solid var(--accent-pink-dark, #735D4C);
     outline-offset: 3px;
 }
 
@@ -176,7 +176,7 @@
     width: 22px;
     height: 2px;
     border-radius: 999px;
-    background: var(--text-dark, #4A3B32);
+    background: var(--text-dark, #3E3128);
     transition: transform 160ms ease, opacity 160ms ease;
 }
 
@@ -225,7 +225,7 @@
     box-sizing: border-box;
     overflow-y: auto;
     padding: 18px 16px;
-    border-right: 1px solid var(--border-soft, #F3E5AB);
+    border-right: 1px solid var(--border-soft, #E2D9C3);
     border-radius: 0 20px 20px 0;
     background: var(--card-bg, #FFF);
     box-shadow: 12px 0 34px rgba(74, 59, 50, 0.2);
@@ -246,8 +246,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 2px 2px 20px;
-    border-bottom: 1px solid var(--border-soft, #F3E5AB);
-    color: var(--text-dark, #4A3B32);
+    border-bottom: 1px solid var(--border-soft, #E2D9C3);
+    color: var(--text-dark, #3E3128);
     font-size: 1.05rem;
     font-weight: 700;
 }
@@ -258,22 +258,22 @@
     height: 38px;
     place-items: center;
     padding: 0;
-    border: 1px solid var(--border-soft, #F3E5AB);
+    border: 1px solid var(--border-soft, #E2D9C3);
     border-radius: 11px;
-    background: var(--bg-cream, #FFF8E1);
-    color: var(--text-dark, #4A3B32);
+    background: var(--bg-cream, #F5F1E8);
+    color: var(--text-dark, #3E3128);
     font-size: 1.55rem;
     line-height: 1;
     cursor: pointer;
 }
 
 .module-menu-close:hover {
-    background: var(--accent-pink, #F8BBD0);
+    background: var(--accent-pink, #9AB5B8);
 }
 
 .module-menu-heading {
     margin: 23px 10px 12px;
-    color: var(--accent-pink-dark, #EC407A);
+    color: var(--accent-pink-dark, #735D4C);
     font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -285,7 +285,7 @@
     gap: 12px;
     padding: 11px 10px;
     border-radius: 10px;
-    color: var(--text-dark, #4A3B32);
+    color: var(--text-dark, #3E3128);
     font-weight: 600;
     text-decoration: none;
     transition: background 140ms ease;
@@ -294,8 +294,8 @@
 .module-menu-link:hover,
 .module-menu-link:focus-visible,
 .module-menu-link[aria-current="page"] {
-    background: #FFF4F7;
-    outline: 2px solid rgba(236, 64, 122, 0.3);
+    background: #EEF3F3;
+    outline: 2px solid rgba(115, 93, 76, 0.3);
     outline-offset: -2px;
 }
 
@@ -306,18 +306,18 @@
     place-items: center;
     flex: 0 0 36px;
     border-radius: 10px;
-    background: var(--bg-cream, #FFF8E1);
+    background: var(--bg-cream, #F5F1E8);
     font-size: 1.05rem;
 }
 
 .module-menu-link.account-review-link .module-menu-icon {
-    background: rgba(248, 187, 208, 0.22);
+    background: rgba(154, 181, 184, 0.22);
 }
 
 .module-menu-divider {
     height: 1px;
     margin: 10px 8px;
-    background: var(--border-soft, #F3E5AB);
+    background: var(--border-soft, #E2D9C3);
 }
 
 body.module-menu-open {

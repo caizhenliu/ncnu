@@ -1,0 +1,220 @@
+/* =========================================================
+   暨大管理學院課務系統：共用主題（海鹽濃咖配色）
+   #735D4C 濃咖（主色）／#9AB5B8 海鹽藍（輔色）／#EDE6D3 奶霜（底色）
+   每個頁面在自己的 <style> 之後載入這個檔案，所以這裡的設定會蓋過頁面內的舊樣式。
+   ========================================================= */
+:root {
+    --theme-coffee: #735D4C;
+    --theme-coffee-dark: #5A4739;
+    --theme-coffee-soft: #A08A79;
+    --theme-salt: #9AB5B8;
+    --theme-salt-dark: #5F7F83;
+    --theme-salt-light: #DCE7E8;
+    --theme-cream: #EDE6D3;
+    --theme-bg: #F5F1E8;
+    --theme-card: #FFFDF9;
+    --theme-ink: #3E3128;
+    --theme-line: #E2D9C3;
+    --theme-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    --theme-shadow: 0 1px 2px rgba(62, 49, 40, 0.05), 0 8px 24px rgba(62, 49, 40, 0.07);
+    --theme-shadow-hover: 0 2px 4px rgba(62, 49, 40, 0.07), 0 14px 32px rgba(62, 49, 40, 0.11);
+
+    /* 各頁面原本的變數，統一換成新配色 */
+    --bg-cream: var(--theme-bg);
+    --accent-pink: var(--theme-salt);
+    --accent-pink-dark: var(--theme-coffee);
+    --text-dark: var(--theme-ink);
+    --text-soft: #7A6A5E;
+    --card-bg: var(--theme-card);
+    --border-soft: var(--theme-line);
+}
+
+body {
+    background:
+        radial-gradient(1200px 420px at 85% -120px, rgba(154, 181, 184, 0.35), transparent 70%),
+        linear-gradient(180deg, var(--theme-cream) 0, var(--theme-bg) 360px);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: var(--theme-salt-light); color: var(--theme-ink); }
+
+/* ---------- 頂部列 ---------- */
+header {
+    background: linear-gradient(115deg, #93AFB2 0%, #A9C1C3 55%, #C3D3D2 100%) !important;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 4px 18px rgba(62, 49, 40, 0.12) !important;
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    animation: theme-slide-down 0.45s var(--theme-ease) both;
+}
+header h1 { color: var(--theme-ink); letter-spacing: 0.02em; }
+
+/* ---------- 卡片 ---------- */
+.card {
+    background: var(--theme-card);
+    border: 1px solid var(--theme-line);
+    border-radius: 18px;
+    box-shadow: var(--theme-shadow);
+    transition: box-shadow 0.25s var(--theme-ease), border-color 0.25s var(--theme-ease);
+    animation: theme-rise 0.5s var(--theme-ease) both;
+}
+.card:hover { box-shadow: var(--theme-shadow-hover); }
+.card h2 { border-bottom-color: var(--theme-salt) !important; }
+
+/* 卡片依序浮現 */
+.container > * > .card:nth-child(2),
+.container > .card:nth-child(2) { animation-delay: 0.06s; }
+.container > * > .card:nth-child(3),
+.container > .card:nth-child(3) { animation-delay: 0.12s; }
+.container > * > .card:nth-child(4) { animation-delay: 0.18s; }
+.container > *:nth-child(2) > .card:first-of-type { animation-delay: 0.08s; }
+
+/* ---------- 按鈕 ---------- */
+button {
+    transition: transform 0.18s var(--theme-ease), box-shadow 0.18s var(--theme-ease),
+                background-color 0.2s var(--theme-ease), opacity 0.2s;
+}
+button:not(:disabled):hover {
+    opacity: 1;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(62, 49, 40, 0.16);
+}
+button:not(:disabled):active { transform: translateY(0) scale(0.97); box-shadow: none; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid var(--theme-salt);
+    outline-offset: 2px;
+}
+
+/* ---------- 表單欄位 ---------- */
+input, select, textarea {
+    transition: border-color 0.2s var(--theme-ease), box-shadow 0.2s var(--theme-ease), background-color 0.2s;
+}
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--theme-coffee) !important;
+    box-shadow: 0 0 0 3px rgba(154, 181, 184, 0.45);
+    background-color: #FFF;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--theme-coffee); }
+
+/* ---------- 對話框：彈出動畫 ---------- */
+.modal,
+.course-submit-dialog,
+.course-borrow-dialog {
+    animation: theme-pop 0.32s var(--theme-ease) both;
+    box-shadow: 0 24px 60px rgba(62, 49, 40, 0.28);
+}
+.modal-backdrop.open,
+.course-submit-modal.open,
+.course-submit-modal.is-open,
+.course-borrow-modal.open,
+.course-borrow-modal.is-open {
+    backdrop-filter: blur(3px);
+    animation: theme-fade 0.25s ease both;
+}
+
+/* ---------- 捲軸 ---------- */
+* { scrollbar-width: thin; scrollbar-color: #C9BBA8 transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #C9BBA8; border-radius: 9px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--theme-coffee-soft); background-clip: padding-box; }
+
+/* =========================================================
+   子選項（分頁標籤）：由 /static/subtabs.js 產生
+   ========================================================= */
+.subtabs {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    margin: 0 0 16px;
+    background: rgba(255, 253, 249, 0.75);
+    border: 1px solid var(--theme-line);
+    border-radius: 999px;
+    box-shadow: 0 2px 10px rgba(62, 49, 40, 0.06);
+    backdrop-filter: blur(6px);
+    animation: theme-rise 0.45s var(--theme-ease) both;
+}
+.subtabs button.subtab {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 0;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: #6E5E52;
+    font-weight: 700;
+    font-size: 0.92rem;
+    white-space: nowrap;
+    box-shadow: none;
+    transform: none;
+    transition: color 0.25s var(--theme-ease), background-color 0.2s;
+}
+.subtabs button.subtab:hover { background: rgba(154, 181, 184, 0.22); box-shadow: none; transform: none; }
+.subtabs button.subtab[aria-selected="true"] { color: #FFF; background: transparent; }
+.subtabs button.subtab .subtab-count {
+    display: inline-block;
+    min-width: 20px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--theme-salt-light);
+    color: var(--theme-coffee-dark);
+    font-size: 0.75rem;
+    line-height: 20px;
+}
+.subtabs-indicator {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--theme-coffee) 0%, #86705E 100%);
+    box-shadow: 0 4px 12px rgba(115, 93, 76, 0.35);
+    transition: transform 0.38s var(--theme-ease), width 0.38s var(--theme-ease);
+}
+.subtab-off { display: none !important; }
+.subtab-enter { animation: theme-tab-in 0.34s var(--theme-ease) both; }
+
+/* ---------- 動畫 ---------- */
+@keyframes theme-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes theme-slide-down {
+    from { opacity: 0; transform: translateY(-100%); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes theme-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes theme-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes theme-tab-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* 使用者在系統設定「減少動態效果」時，關掉所有動畫 */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .subtabs { border-radius: 16px; }
+    .subtabs button.subtab { padding: 8px 8px; font-size: 0.85rem; }
+}

@@ -8,12 +8,12 @@
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
     <style>
         :root {
-            --bg-cream: #FFF8E1;
-            --accent-pink: #F8BBD0;
-            --accent-pink-dark: #EC407A;
-            --text-dark: #4A3B32;
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
             --card-bg: #FFFFFF;
-            --border-soft: #F3E5AB;
+            --border-soft: #E2D9C3;
             --danger-bg: #FFEBEE;
             --danger-text: #C62828;
         }
@@ -97,7 +97,7 @@
         button.notification-mark-read {
             padding: 5px 8px;
             background: transparent;
-            color: #8D6E63;
+            color: #7A6A5E;
             font-size: 0.78rem;
         }
         .notification-item {
@@ -146,7 +146,7 @@
         .auth-tabs {
             display: flex;
             margin-bottom: 18px;
-            border-bottom: 2px solid #F3E5AB;
+            border-bottom: 2px solid #E2D9C3;
         }
 
         .auth-tab {
@@ -155,7 +155,7 @@
             padding: 10px;
             cursor: pointer;
             font-weight: bold;
-            color: #8D6E63;
+            color: #7A6A5E;
             border-bottom: 3px solid transparent;
             margin-bottom: -2px;
             /* 點擊分頁時不要出現文字游標、反白或外框 */
@@ -253,7 +253,7 @@
         }
 
         button:hover { opacity: 0.88; }
-        button.btn-secondary { background-color: #8D6E63; }
+        button.btn-secondary { background-color: #7A6A5E; }
         button.btn-danger { background-color: #E53935; padding: 5px 10px; font-size: 0.8rem; }
         button.btn-edit { background-color: #FB8C00; padding: 5px 10px; font-size: 0.8rem; }
         button.btn-approve { background-color: #43A047; padding: 5px 10px; font-size: 0.8rem; }
@@ -345,9 +345,9 @@
         .course-submit-details {
             margin-bottom: 20px;
             padding: 14px 16px;
-            border: 1px solid #F3E5AB;
+            border: 1px solid #E2D9C3;
             border-radius: 12px;
-            background: #FFF8E1;
+            background: #F5F1E8;
         }
         .course-submit-details strong { display: block; margin-bottom: 5px; }
         .course-submit-details p { margin: 0; color: #76675F; font-size: 0.9rem; }
@@ -477,6 +477,8 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
     <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <!-- 共用主題：海鹽濃咖配色＋動畫 -->
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
 </head>
 <body>
 
@@ -694,12 +696,12 @@
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                 <h2 style="border:none; margin:0;">🗓️ 學期排課狀態週課表</h2>
-                <span id="dragHint" style="font-size:0.85rem; color:#EC407A; font-weight:bold;"></span>
+                <span id="dragHint" style="font-size:0.85rem; color:#735D4C; font-weight:bold;"></span>
             </div>
             <div class="schedule-status-legend" style="margin-bottom:10px;">
                 <span><i class="schedule-status-dot" style="background:#42A5F5;"></i>教師預覽（未送出）</span>
                 <span><i class="schedule-status-dot" style="background:#FB8C00;"></i>教師已申請（待管理員排課）</span>
-                <span><i class="schedule-status-dot" style="background:#EC407A;"></i>管理員已指派</span>
+                <span><i class="schedule-status-dot" style="background:#735D4C;"></i>管理員已指派</span>
                 <span>管理員可拖曳已指派課程（儲存前需確認）；教師僅能拖曳預覽課程；待指派申請只能取消</span>
                 <span id="temporaryBookingApprovedLegend" style="display:none;"><i class="schedule-status-dot" style="background:#00897B;"></i>臨時教室借用（已核准）</span>
                 <span id="temporaryBookingPendingLegend" style="display:none;"><i class="schedule-status-dot" style="background:#FB8C00;"></i>臨時教室借用（待審核）</span>
@@ -2145,7 +2147,7 @@
             const statusColor = {
                 draft: '#42A5F5',
                 requested: '#FB8C00',
-                assigned: '#EC407A'
+                assigned: '#735D4C'
             }[c.schedule_status] || '#9E9E9E';
             const title = user.role === 'student'
                 ? `[${room?.room_code || '未定'}] ${c.course_name} (${teacherName})`
@@ -3186,6 +3188,34 @@
     }
 
     checkAuthAndRender();
+</script>
+<!-- 子選項：左欄「登記排課／排課清單」、右欄「週課表／衝突查詢」，不用一直往下拉 -->
+<script src="/static/subtabs.js?v=20261213-theme1"></script>
+<script>
+    (function () {
+        const left = document.querySelector('#mainAppSection .left-panel');
+        const right = document.querySelector('#mainAppSection .right-panel');
+        const leftTabs = SubTabs.create(left, [
+            { id: 'form', label: '➕ 登記排課', panels: [document.getElementById('courseForm')?.closest('.card')] },
+            { id: 'list', label: '📋 排課清單', panels: [document.getElementById('courseListContainer')?.closest('.card')] }
+        ], { key: 'schedule-left', label: '排課功能' });
+        SubTabs.create(right, [
+            { id: 'calendar', label: '🗓️ 週課表', panels: [document.getElementById('calendar')?.closest('.card')] },
+            { id: 'conflict', label: '🔎 衝突查詢', panels: ['#adminScheduleFilterCard', '#conflictSection'] }
+        ], { key: 'schedule-right', label: '課表檢視' });
+
+        // 從清單或週課表按「修改」時，自動切到「登記排課」分頁並捲到表單
+        const formTitle = document.getElementById('formTitle');
+        if (leftTabs && formTitle) {
+            new MutationObserver(() => {
+                if (formTitle.textContent.includes('修改')) {
+                    leftTabs.activate('form');
+                    requestAnimationFrame(() => document.getElementById('courseForm')
+                        .scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                }
+            }).observe(formTitle, { childList: true, characterData: true, subtree: true });
+        }
+    })();
 </script>
 </body>
 </html>

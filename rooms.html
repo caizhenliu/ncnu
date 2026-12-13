@@ -9,13 +9,13 @@
     <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
     <style>
         :root {
-            --bg-cream: #FFF8E1;
-            --accent-pink: #F8BBD0;
-            --accent-pink-dark: #EC407A;
-            --text-dark: #4A3B32;
-            --text-soft: #8D6E63;
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
+            --text-soft: #7A6A5E;
             --card-bg: #FFFFFF;
-            --border-soft: #F3E5AB;
+            --border-soft: #E2D9C3;
             --danger-bg: #FFEBEE;
             --danger-text: #C62828;
         }
@@ -127,8 +127,8 @@
             background: #FFFDF8;
             user-select: none;
         }
-        .room-item:hover { background: #FFF3F7; }
-        .room-item.selected { border-left-color: var(--accent-pink-dark); background: #FFE4EE; }
+        .room-item:hover { background: #EEF3F3; }
+        .room-item.selected { border-left-color: var(--accent-pink-dark); background: #DCE7E8; }
         .room-item.inactive { opacity: 0.55; border-left-color: #BBB; }
         .room-item .title { font-weight: bold; }
         .room-item .meta { font-size: 0.82rem; color: var(--text-soft); margin-top: 3px; }
@@ -184,13 +184,13 @@
         }
         .floor-plan.photo .marker.pin { width: auto; height: auto; padding: 3px 8px; border-radius: 8px; font-size: 0.8rem; box-shadow: none; }
         @keyframes pulse {
-            0%, 100% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 0 rgba(236, 64, 122, 0.5); }
-            50% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 8px rgba(236, 64, 122, 0); }
+            0%, 100% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 0 rgba(115, 93, 76, 0.5); }
+            50% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 8px rgba(115, 93, 76, 0); }
         }
         .plan-zone {
             position: absolute;
             left: 3%; right: 3%;
-            background: repeating-linear-gradient(45deg, #FFF8E1, #FFF8E1 10px, #FFF3D6 10px, #FFF3D6 20px);
+            background: repeating-linear-gradient(45deg, #F5F1E8, #F5F1E8 10px, #FFF3D6 10px, #FFF3D6 20px);
             border: 2px solid #D7CCC8;
         }
         .plan-zone.top { top: 6%; height: 36%; }
@@ -300,6 +300,8 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
     <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <!-- 共用主題：海鹽濃咖配色＋動畫 -->
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
 </head>
 <body>
 

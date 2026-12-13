@@ -7,13 +7,13 @@
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
     <style>
         :root {
-            --bg-cream: #FFF8E1;
-            --accent-pink: #F8BBD0;
-            --accent-pink-dark: #EC407A;
-            --text-dark: #4A3B32;
-            --text-soft: #8D6E63;
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
+            --text-soft: #7A6A5E;
             --card-bg: #FFFFFF;
-            --border-soft: #F3E5AB;
+            --border-soft: #E2D9C3;
         }
 
         * { box-sizing: border-box; }
@@ -73,7 +73,7 @@
         .auth-tabs {
             display: flex;
             margin-bottom: 18px;
-            border-bottom: 2px solid #F3E5AB;
+            border-bottom: 2px solid #E2D9C3;
         }
 
         .auth-tab {
@@ -82,7 +82,7 @@
             padding: 10px;
             cursor: pointer;
             font-weight: bold;
-            color: #8D6E63;
+            color: #7A6A5E;
             border-bottom: 3px solid transparent;
             margin-bottom: -2px;
             user-select: none;
@@ -202,12 +202,12 @@
         }
         .borrow-mode-option input:checked + .borrow-mode-card {
             border: 2px solid var(--accent-pink-dark);
-            background: #FFF2F7;
+            background: #EEF3F3;
             color: var(--accent-pink-dark);
-            box-shadow: 0 3px 8px rgba(236, 64, 122, 0.12);
+            box-shadow: 0 3px 8px rgba(115, 93, 76, 0.12);
         }
         .borrow-mode-option input:focus-visible + .borrow-mode-card {
-            outline: 3px solid rgba(236, 64, 122, 0.22);
+            outline: 3px solid rgba(115, 93, 76, 0.22);
             outline-offset: 2px;
         }
 
@@ -339,7 +339,7 @@
             margin-bottom: 14px;
             padding: 10px 12px;
             border-radius: 10px;
-            background: #FFF8E1;
+            background: #F5F1E8;
             color: #76675F;
             line-height: 1.5;
         }
@@ -353,6 +353,8 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
     <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <!-- 共用主題：海鹽濃咖配色＋動畫 -->
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
 </head>
 <body>
 
@@ -487,7 +489,7 @@
                 <span>🗓️ 教室當週借用狀況</span>
                 <div class="legend">
                     <span><i class="legend-dot" style="background:#78909C;"></i>固定排課</span>
-                    <span><i class="legend-dot" style="background:#EC407A;"></i>已核准借用</span>
+                    <span><i class="legend-dot" style="background:#735D4C;"></i>已核准借用</span>
                     <span><i class="legend-dot" style="background:#FB8C00;"></i>待審核預約</span>
                 </div>
             </h2>
@@ -838,7 +840,7 @@
                 title: `${isApproved ? '✔' : '⏳'} ${b.purpose} - ${b.borrower_name}${itemsTxt}`,
                 start: `${b.booking_date}T${b.start_time}`,
                 end: `${b.booking_date}T${b.end_time}`,
-                backgroundColor: isApproved ? '#EC407A' : '#FB8C00',
+                backgroundColor: isApproved ? '#735D4C' : '#FB8C00',
                 borderColor: 'transparent'
             });
         });
@@ -1139,6 +1141,17 @@
     });
 
     checkAuth();
+</script>
+<!-- 子選項：右欄「當週借用狀況／借用紀錄」分成兩個分頁，不用一直往下拉 -->
+<script src="/static/subtabs.js?v=20261213-theme1"></script>
+<script>
+    (function () {
+        const right = document.querySelector('#mainSection > div:not(#bookingFormColumn)');
+        SubTabs.create(right, [
+            { id: 'calendar', label: '🗓️ 當週借用狀況', panels: [document.getElementById('calendar')?.closest('.card')] },
+            { id: 'records', label: '📋 借用紀錄', panels: [document.getElementById('recordList')?.closest('.card')] }
+        ], { key: 'bookings-right', label: '借用資訊' });
+    })();
 </script>
 </body>
 </html>
