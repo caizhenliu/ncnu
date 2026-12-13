@@ -293,20 +293,24 @@
         }
         .equip-tag span:hover { border-color: var(--accent-pink); }
         .equip-tag input:checked + span { background: var(--accent-pink); border-color: var(--accent-pink-dark); font-weight: bold; }
-        .equip-tag input:checked + span::before { content: '✓ '; }
+        .equip-tag input:checked + span::before {
+            content: ''; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 4px; vertical-align: -0.1em;
+            background: currentColor; -webkit-mask: var(--ic-check) center / contain no-repeat; mask: var(--ic-check) center / contain no-repeat;
+        }
         .equip-tag input:focus-visible + span { outline: 2px solid var(--accent-pink-dark); outline-offset: 2px; }
         .equip-tag small { color: var(--text-soft); font-weight: normal; }
         .hidden { display: none !important; }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
-    <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+    <script src="/static/module-navigation.js?v=20261213-icons1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
 </head>
 <body>
 
 <header>
-    <h1>📅暨大管理學院課務系統</h1>
+    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
     <div class="user-bar">
         <span id="userInfo" class="hidden"></span>
         <button id="btnLogin" class="btn-secondary btn-small" onclick="window.location.href='/'">登入</button>
@@ -318,7 +322,7 @@
     <!-- 左側：搜尋與教室清單 -->
     <div>
         <div class="card">
-            <h2>🔍 查詢空間</h2>
+            <h2><span><i class="ic ic-search" aria-hidden="true"></i>查詢空間</span></h2>
             <div class="form-group">
                 <label for="fKeyword">關鍵字</label>
                 <input id="fKeyword" placeholder="教室編號、名稱或設備（如：投影機）">
@@ -353,7 +357,7 @@
 
         <div class="card">
             <h2>
-                <span>📋 教室列表 <small id="roomCount" style="color:var(--text-soft);font-weight:normal;"></small></span>
+                <span><i class="ic ic-clipboard" aria-hidden="true"></i>教室列表 <small id="roomCount" style="color:var(--text-soft);font-weight:normal;"></small></span>
                 <button id="btnAdd" class="btn-small hidden" onclick="openRoomForm()">＋ 新增教室</button>
             </h2>
             <div class="room-list" id="roomList"><div class="empty">載入中…</div></div>
@@ -363,7 +367,7 @@
     <!-- 右側：平面圖與教室詳細資料 -->
     <div>
         <div class="card">
-            <h2>🗺️ 管院平面圖</h2>
+            <h2><span><i class="ic ic-map" aria-hidden="true"></i>管院平面圖</span></h2>
             <div class="floor-tabs" id="floorTabs"></div>
             <div class="floor-plan" id="floorPlan"></div>
             <div class="placeholder-hint" id="planHint"></div>
@@ -371,7 +375,7 @@
 
         <div class="card" id="detailCard">
             <h2>
-                <span id="detailTitle">📍 教室資訊</span>
+                <span id="detailTitle"><i class="ic ic-map-pin" aria-hidden="true"></i>教室資訊</span>
                 <span id="detailActions" class="hidden">
                     <button class="btn-small btn-edit" onclick="openRoomForm(selectedRoomId)">修改</button>
                     <button class="btn-small btn-danger" onclick="deleteRoom(selectedRoomId)">刪除</button>
@@ -425,7 +429,7 @@
                     <input id="rMapX" type="number" min="0" max="100" step="0.1" placeholder="X（左→右）">
                     <input id="rMapY" type="number" min="0" max="100" step="0.1" placeholder="Y（上→下）">
                 </div>
-                <button type="button" class="btn-small btn-secondary" style="margin-top:8px;" onclick="startPicking()">📍 在平面圖上點選位置</button>
+                <button type="button" class="btn-small btn-secondary" style="margin-top:8px;" onclick="startPicking()"><i class="ic ic-map-pin" aria-hidden="true"></i>在平面圖上點選位置</button>
             </div>
             <label class="check-row"><input type="checkbox" id="rActive" checked> 開放使用（取消勾選＝停用，查詢時不顯示）</label>
             <div class="modal-actions">
@@ -439,7 +443,7 @@
 <!-- 租借前登入對話框 -->
 <div class="modal-backdrop" id="bookingLoginModal">
     <div class="modal" style="max-width:400px;">
-        <h3>📦 登入後查看租借</h3>
+        <h3><i class="ic ic-package" aria-hidden="true"></i>登入後查看租借</h3>
         <div class="placeholder-hint" style="margin:0 0 14px;">空間／物品預約借用需要登入，登入後會直接帶你到預約借用頁。</div>
         <div class="msg" id="bookingLoginMsg"></div>
         <form onsubmit="handleBookingLogin(event)">
@@ -662,7 +666,7 @@
             <div class="room-item ${r.room_id === selectedRoomId ? 'selected' : ''} ${r.is_active ? '' : 'inactive'}"
                  onclick="selectRoom(${r.room_id})">
                 <div class="title">${escapeHtml(r.room_name)}${r.is_active ? '' : '（停用）'}</div>
-                <div class="meta">${escapeHtml(r.room_code)} ｜ ${escapeHtml(r.floor)} ｜ 👥 ${r.capacity} 人${r.panorama_url ? ' ｜ 🌐 360°' : ''}</div>
+                <div class="meta">${escapeHtml(r.room_code)} ｜ ${escapeHtml(r.floor)} ｜ <i class="ic ic-users" aria-hidden="true"></i>${r.capacity} 人${r.panorama_url ? ' ｜ <i class="ic ic-globe" aria-hidden="true"></i>360°' : ''}</div>
             </div>`).join('');
     }
 
@@ -701,7 +705,7 @@
                      style="left:${r.map_x}%; top:${r.map_y}%;"
                      title="${escapeHtml(r.room_name)}（${r.capacity} 人）"
                      onclick="event.stopPropagation(); selectRoom(${r.room_id})">${escapeHtml(r.room_code)}</div>`).join('')}
-            ${pin ? `<div class="marker pin" style="left:${pin.x}%; top:${pin.y}%;">📍 新位置</div>` : ''}
+            ${pin ? `<div class="marker pin" style="left:${pin.x}%; top:${pin.y}%;"><i class="ic ic-map-pin" aria-hidden="true"></i>新位置</div>` : ''}
             ${!currentFloor ? '<div class="empty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">沒有可顯示的樓層</div>' : ''}
         `;
     }
@@ -729,12 +733,12 @@
         document.getElementById('detailActions').classList.toggle('hidden', !(room && isAdmin()));
 
         if (!room) {
-            document.getElementById('detailTitle').textContent = '📍 教室資訊';
+            document.getElementById('detailTitle').innerHTML = '<i class="ic ic-map-pin" aria-hidden="true"></i>教室資訊';
             body.innerHTML = '<div class="empty">請從左側列表或平面圖選擇一間教室</div>';
             return;
         }
 
-        document.getElementById('detailTitle').textContent = `📍 ${room.room_name}`;
+        document.getElementById('detailTitle').innerHTML = `<i class="ic ic-map-pin" aria-hidden="true"></i>${escapeHtml(room.room_name)}`;
         const lines = (room.equipment || '').split('\n');
         const equipmentItems = (lines[0] || '').split(/[、,，]/).map(s => s.trim()).filter(Boolean);
         const otherLines = lines.slice(1).filter(Boolean);
@@ -758,13 +762,13 @@
                         <tr><th>狀態</th><td>${room.is_active ? '開放使用' : '<span class="status-off">已停用</span>'}</td></tr>
                     </table>
                     ${room.is_active
-                        ? `<button type="button" class="btn-booking" onclick="openBooking(${Number(room.room_id)})">📦 租借這間教室</button>`
+                        ? `<button type="button" class="btn-booking" onclick="openBooking(${Number(room.room_id)})"><i class="ic ic-package" aria-hidden="true"></i>租借這間教室</button>`
                         : ''}
                 </div>
                 <div>
                     ${room.panorama_url
-                        ? '<div id="panorama"></div><div class="placeholder-hint">🖱️ 拖曳可環顧四周，滾輪可縮放</div>'
-                        : '<div class="pano-empty">📷 這間教室還沒有 360° 全景照片<br><small>管理員可在「修改」中填入照片網址</small></div>'}
+                        ? '<div id="panorama"></div><div class="placeholder-hint"><i class="ic ic-move" aria-hidden="true"></i>拖曳可環顧四周，滾輪可縮放</div>'
+                        : '<div class="pano-empty"><i class="ic ic-camera" aria-hidden="true"></i>這間教室還沒有 360° 全景照片<br><small>管理員可在「修改」中填入照片網址</small></div>'}
                 </div>
             </div>`;
 

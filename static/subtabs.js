@@ -2,10 +2,11 @@
    子選項（分頁標籤）：把一個欄位裡很長的多張卡片分成幾個分頁，一次只顯示一頁。
    用法：
      const tabs = SubTabs.create(容器元素, [
-         { id: 'form', label: '➕ 登記排課', panels: ['#某張卡片', 元素, ...] },
-         { id: 'list', label: '📋 排課清單', panels: [...] }
+         { id: 'form', icon: 'plus-circle', label: '登記排課', panels: ['#某張卡片', 元素, ...] },
+         { id: 'list', icon: 'clipboard', label: '排課清單', panels: [...] }
      ], { key: '記住上次分頁用的名稱' });
      tabs.activate('form');
+   - icon 是 /static/icons.css 裡的圖示名稱（ic-後面那段），可省略。
    - 某個分頁的卡片全部被頁面自己藏起來（例如只有管理員看得到）時，這個分頁按鈕也會自動隱藏。
    - 只剩一個分頁可用時，整排標籤會隱藏，卡片照常顯示。
    - 切換分頁會觸發 window resize，讓 FullCalendar 等元件重新計算大小。
@@ -44,7 +45,13 @@
             button.className = 'subtab';
             button.id = `${uid}-tab-${index}`;
             button.setAttribute('role', 'tab');
-            button.textContent = tab.label;
+            if (tab.icon) {
+                const icon = document.createElement('i');
+                icon.className = `ic ic-${tab.icon}`;
+                icon.setAttribute('aria-hidden', 'true');
+                button.appendChild(icon);
+            }
+            button.appendChild(document.createTextNode(tab.label));
             button.addEventListener('click', () => activate(tab.id, true));
             tab.button = button;
             tab.panels.forEach(panel => {

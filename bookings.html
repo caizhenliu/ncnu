@@ -351,15 +351,16 @@
         }
         .hidden { display: none !important; }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
-    <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+    <script src="/static/module-navigation.js?v=20261213-icons1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
 </head>
 <body>
 
 <header>
-    <h1>📅暨大管理學院課務系統</h1>
+    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
     <div class="user-bar hidden" id="userBar">
         <span id="userDisplay"></span>
         <span id="roleBadge" class="badge"></span>
@@ -425,7 +426,7 @@
 <div class="container hidden" id="mainSection">
     <div id="bookingFormColumn">
         <div class="card">
-            <h2>📝 預約登記借用教室與物品</h2>
+            <h2><span><i class="ic ic-file-text" aria-hidden="true"></i>預約登記借用教室與物品</span></h2>
             <form id="bookingForm" onsubmit="submitBooking(event)">
                 <div class="form-group">
                     <label>借用方式</label>
@@ -433,14 +434,14 @@
                         <label class="borrow-mode-option">
                             <input type="radio" name="borrowMode" value="room" checked onchange="toggleItemOnlyBorrow()">
                             <span class="borrow-mode-card">
-                                <span>🏫 教室＋物品</span>
+                                <span><i class="ic ic-building" aria-hidden="true"></i>教室＋物品</span>
                                 <small>預約空間與借用物品</small>
                             </span>
                         </label>
                         <label class="borrow-mode-option">
                             <input type="radio" name="borrowMode" value="items" onchange="toggleItemOnlyBorrow()">
                             <span class="borrow-mode-card">
-                                <span>🎒 物品</span>
+                                <span><i class="ic ic-backpack" aria-hidden="true"></i>物品</span>
                                 <small>不需要預約教室</small>
                             </span>
                         </label>
@@ -486,7 +487,7 @@
     <div>
         <div class="card">
             <h2>
-                <span>🗓️ 教室當週借用狀況</span>
+                <span><i class="ic ic-calendar-days" aria-hidden="true"></i>教室當週借用狀況</span>
                 <div class="legend">
                     <span><i class="legend-dot" style="background:#78909C;"></i>固定排課</span>
                     <span><i class="legend-dot" style="background:#735D4C;"></i>已核准借用</span>
@@ -501,9 +502,9 @@
                 <div class="form-group" style="margin:0;">
                     <label>快速切換週次</label>
                     <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(-7)">◀ 上一週</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(-7)"><i class="ic ic-chevron-left" aria-hidden="true"></i>上一週</button>
                         <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="goTodayWeek()">本週</button>
-                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週 ▶</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週<i class="ic ic-chevron-right ic-after" aria-hidden="true"></i></button>
                     </div>
                 </div>
             </div>
@@ -512,7 +513,7 @@
 
         <div class="card">
             <h2>
-                <span id="recordsTitle">📋 借用紀錄</span>
+                <span id="recordsTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>借用紀錄</span>
                 <div class="filter-tabs" id="statusFilterTabs">
                     <div class="filter-tab active" onclick="setRecordFilter('all', this)">全部</div>
                     <div class="filter-tab" onclick="setRecordFilter('pending', this)">待審核</div>
@@ -718,8 +719,8 @@
             document.getElementById('bookingFormColumn').classList.toggle('hidden', isAdmin);
             document.getElementById('mainSection').classList.toggle('admin-mode', isAdmin);
 
-            document.getElementById('recordsTitle').textContent =
-                isAdmin ? '📋 申請審核與領用/歸還管理' : '📋 我的預約借用紀錄';
+            document.getElementById('recordsTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>' +
+                (isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄');
             initApp();
         }
     }
@@ -837,7 +838,7 @@
             const isApproved = b.review_status === 'approved';
             const itemsTxt = (b.borrowed_items && b.borrowed_items.length) ? ` [${b.borrowed_items.join('、')}]` : '';
             events.push({
-                title: `${isApproved ? '✔' : '⏳'} ${b.purpose} - ${b.borrower_name}${itemsTxt}`,
+                title: `${isApproved ? '[已核准]' : '[待審核]'} ${b.purpose} - ${b.borrower_name}${itemsTxt}`,
                 start: `${b.booking_date}T${b.start_time}`,
                 end: `${b.booking_date}T${b.end_time}`,
                 backgroundColor: isApproved ? '#735D4C' : '#FB8C00',
@@ -1018,21 +1019,21 @@
 
         list.innerHTML = filtered.map(r => {
             const typeBadge = r.booking_type === 'course_item'
-                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">🎓 固定課程物品</span>'
+                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;"><i class="ic ic-graduation" aria-hidden="true"></i>固定課程物品</span>'
                 : '';
 
             const reviewBadge = r.review_status === 'approved'
-                ? '<span class="tag tag-approved">✔ 已通過</span>'
+                ? '<span class="tag tag-approved"><i class="ic ic-check" aria-hidden="true"></i>已通過</span>'
                 : r.review_status === 'rejected'
-                ? '<span class="tag tag-rejected">✖ 已退件</span>'
-                : '<span class="tag tag-pending">⏳ 待審核</span>';
+                ? '<span class="tag tag-rejected"><i class="ic ic-x" aria-hidden="true"></i>已退件</span>'
+                : '<span class="tag tag-pending"><i class="ic ic-hourglass" aria-hidden="true"></i>待審核</span>';
 
             let pickupBadge = '';
             if (r.review_status === 'approved') {
                 if (r.pickup_status === 'picked_up') {
-                    pickupBadge = `<span class="tag tag-picked">🔑 借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
+                    pickupBadge = `<span class="tag tag-picked"><i class="ic ic-key" aria-hidden="true"></i>借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
                 } else if (r.pickup_status === 'returned') {
-                    pickupBadge = `<span class="tag tag-returned">✅ 已歸還（${escapeHtml(r.returned_at)}）</span>`;
+                    pickupBadge = `<span class="tag tag-returned"><i class="ic ic-check-circle" aria-hidden="true"></i>已歸還（${escapeHtml(r.returned_at)}）</span>`;
                 } else {
                     pickupBadge = '<span class="tag" style="background:#EEE;color:#555;">尚未領用鑰匙/物品</span>';
                 }
@@ -1040,7 +1041,7 @@
 
             const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
             const deleteBtnHtml = canDelete
-                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">🗑 取消預約</button>`
+                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')"><i class="ic ic-trash" aria-hidden="true"></i>取消預約</button>`
                 : '';
 
             const itemsStr = (r.borrowed_items && r.borrowed_items.length)
@@ -1060,13 +1061,13 @@
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">領用管理：</span>
-                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">🔑 註記借出（領用鑰匙/物品）</button>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')"><i class="ic ic-key" aria-hidden="true"></i>註記借出（領用鑰匙/物品）</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
-                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">✅ 確認註記歸還</button>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')"><i class="ic ic-check-circle" aria-hidden="true"></i>確認註記歸還</button>
                         </div>`;
                 }
             }
@@ -1075,7 +1076,7 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `<i class="ic ic-building" aria-hidden="true"></i>${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '<i class="ic ic-backpack" aria-hidden="true"></i>借物品 ｜ '}<i class="ic ic-calendar" aria-hidden="true"></i>${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}
@@ -1085,9 +1086,9 @@
                         </div>
                     </div>
                     <div class="record-meta">
-                        <div>👤 申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 📝 事由：${escapeHtml(r.purpose)}</div>
-                        <div>🎒 借用物品：<strong>${itemsStr}</strong></div>
-                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">💬 審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
+                        <div><i class="ic ic-user" aria-hidden="true"></i>申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ <i class="ic ic-file-text" aria-hidden="true"></i>事由：${escapeHtml(r.purpose)}</div>
+                        <div><i class="ic ic-backpack" aria-hidden="true"></i>借用物品：<strong>${itemsStr}</strong></div>
+                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;"><i class="ic ic-message" aria-hidden="true"></i>審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
                     </div>
                     ${adminControls}
                 </div>
@@ -1143,13 +1144,13 @@
     checkAuth();
 </script>
 <!-- 子選項：右欄「當週借用狀況／借用紀錄」分成兩個分頁，不用一直往下拉 -->
-<script src="/static/subtabs.js?v=20261213-theme1"></script>
+<script src="/static/subtabs.js?v=20261213-icons1"></script>
 <script>
     (function () {
         const right = document.querySelector('#mainSection > div:not(#bookingFormColumn)');
         SubTabs.create(right, [
-            { id: 'calendar', label: '🗓️ 當週借用狀況', panels: [document.getElementById('calendar')?.closest('.card')] },
-            { id: 'records', label: '📋 借用紀錄', panels: [document.getElementById('recordList')?.closest('.card')] }
+            { id: 'calendar', icon: 'calendar-days', label: '當週借用狀況', panels: [document.getElementById('calendar')?.closest('.card')] },
+            { id: 'records', icon: 'clipboard', label: '借用紀錄', panels: [document.getElementById('recordList')?.closest('.card')] }
         ], { key: 'bookings-right', label: '借用資訊' });
     })();
 </script>

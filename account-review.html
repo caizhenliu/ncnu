@@ -111,10 +111,11 @@
             .account-item { align-items: flex-start; flex-direction: column; }
         }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-4">
-    <script src="/static/module-navigation.js?v=20261213-4" defer></script>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+    <script src="/static/module-navigation.js?v=20261213-icons1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-theme1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
 </head>
 <body>
     <header>
@@ -128,7 +129,7 @@
 
     <main id="accountReviewPage" hidden>
         <section class="card" aria-labelledby="pageTitle">
-            <h2 id="pageTitle">👤 待審核帳號申請</h2>
+            <h2 id="pageTitle"><i class="ic ic-user-check" aria-hidden="true"></i>待審核帳號申請</h2>
             <p id="pendingCount" aria-live="polite">正在載入申請…</p>
             <p id="pageMessage" role="status"></p>
             <div id="pendingUsersContainer" aria-live="polite"></div>

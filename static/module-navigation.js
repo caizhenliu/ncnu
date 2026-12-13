@@ -9,7 +9,7 @@
     header.classList.add('module-app-header');
 
     const heading = header.querySelector('h1');
-    if (heading) heading.textContent = '📅暨大管理學院課務系統';
+    if (heading) heading.innerHTML = '<i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統';
 
     const navigation = document.createElement('div');
     navigation.className = 'module-navigation';
@@ -59,9 +59,9 @@
     panel.appendChild(menuHeading);
 
     const modules = [
-        { href: '/', icon: '📅', label: '學期課程排課' },
-        { href: '/rooms', icon: '🏫', label: '管院空間查詢' },
-        { href: '/bookings', icon: '📦', label: '空間／物品預約借用' }
+        { href: '/', icon: 'calendar', label: '學期課程排課' },
+        { href: '/rooms', icon: 'building', label: '管院空間查詢' },
+        { href: '/bookings', icon: 'package', label: '空間／物品預約借用' }
     ];
 
     for (const module of modules) {
@@ -71,7 +71,7 @@
         const icon = document.createElement('span');
         icon.className = 'module-menu-icon';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = module.icon;
+        icon.innerHTML = `<i class="ic ic-${module.icon} ic-only"></i>`;
         const label = document.createElement('span');
         label.textContent = module.label;
         link.append(icon, label);
@@ -96,7 +96,7 @@
     const accountIcon = document.createElement('span');
     accountIcon.className = 'module-menu-icon';
     accountIcon.setAttribute('aria-hidden', 'true');
-    accountIcon.textContent = '👤';
+    accountIcon.innerHTML = '<i class="ic ic-user-check ic-only"></i>';
     const accountLabel = document.createElement('span');
     accountLabel.textContent = '帳號審核';
     accountReviewLink.append(accountIcon, accountLabel);
@@ -129,7 +129,7 @@
     notificationBell.setAttribute('aria-label', '申請通知（帳號與排課）');
     notificationBell.setAttribute('aria-expanded', 'false');
     notificationBell.setAttribute('aria-controls', 'moduleAdminNotificationPanel');
-    notificationBell.innerHTML = '<span aria-hidden="true">🔔</span><span class="module-notification-count" id="moduleAdminNotificationCount" hidden></span>';
+    notificationBell.innerHTML = '<i class="ic ic-bell ic-only" aria-hidden="true"></i><span class="module-notification-count" id="moduleAdminNotificationCount" hidden></span>';
 
     const notificationPanel = document.createElement('section');
     notificationPanel.className = 'module-notification-panel';
