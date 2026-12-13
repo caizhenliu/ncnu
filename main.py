@@ -51,4 +51,8 @@ def serve_bookings_page():
 
 @app.get("/account-review")
 def serve_account_review_page():
-    return FileResponse("account-review.html")
+    # 不讓瀏覽器快取，頁面改版後使用者馬上拿到新版（和其他頁面一致）
+    return FileResponse(
+        "account-review.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
