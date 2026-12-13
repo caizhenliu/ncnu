@@ -349,6 +349,16 @@
             gap: 8px;
             margin-top: 14px;
         }
+        /* 快速跳到之後的週次 */
+        .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 14px; }
+        .week-jump-label { font-size: 0.85rem; font-weight: bold; color: var(--text-soft); margin-right: 2px; }
+        button.week-jump-chip {
+            padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: bold;
+            background: var(--card-bg); color: var(--accent-pink-dark); border: 1px solid var(--border-soft);
+        }
+        button.week-jump-chip:hover { background: #EEF3F3; border-color: var(--accent-pink); }
+        .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: var(--text-soft); }
+        .week-jump-date input { padding: 5px 8px; border: 1px solid var(--border-soft); border-radius: 8px; font-family: inherit; color: var(--text-dark); }
         .hidden { display: none !important; }
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
@@ -507,6 +517,18 @@
                         <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週<i class="ic ic-chevron-right ic-after" aria-hidden="true"></i></button>
                     </div>
                 </div>
+            </div>
+            <!-- 快速跳到幾個月後，或直接選一個日期 -->
+            <div class="week-jump" role="group" aria-label="快速跳到之後的週次">
+                <span class="week-jump-label"><i class="ic ic-calendar" aria-hidden="true"></i>跳到</span>
+                <button type="button" class="week-jump-chip" onclick="jumpMonths(1)">1 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpMonths(2)">2 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpMonths(3)">3 個月後</button>
+                <button type="button" class="week-jump-chip" onclick="jumpMonths(6)">半年後</button>
+                <label class="week-jump-date">
+                    <span>或選日期</span>
+                    <input type="date" id="weekJumpDate" onchange="jumpToDate(this.value)" aria-label="選擇要查看的日期">
+                </label>
             </div>
             <div id="calendar"></div>
         </div>
@@ -795,11 +817,32 @@
 
     function shiftWeek(days) {
         currentWeekMonday.setDate(currentWeekMonday.getDate() + days);
+        document.getElementById('weekJumpDate').value = '';   // 日期框不再對應目前週次，清空
         loadWeeklyCalendar();
     }
 
     function goTodayWeek() {
         currentWeekMonday = getMonday(new Date());
+        document.getElementById('weekJumpDate').value = '';
+        loadWeeklyCalendar();
+    }
+
+    // 從今天算起 N 個月後的那一週（例如 1/31 加 1 個月，遇到 2 月沒有 31 號就取 2 月最後一天）
+    function jumpMonths(months) {
+        const today = new Date();
+        const target = new Date(today.getFullYear(), today.getMonth() + months, 1);
+        const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+        target.setDate(Math.min(today.getDate(), lastDay));
+        currentWeekMonday = getMonday(target);
+        document.getElementById('weekJumpDate').value = formatDate(target);
+        loadWeeklyCalendar();
+    }
+
+    // 直接跳到選擇的日期所在的那一週
+    function jumpToDate(value) {
+        if (!value) return;
+        const [y, m, d] = value.split('-').map(Number);
+        currentWeekMonday = getMonday(new Date(y, m - 1, d));
         loadWeeklyCalendar();
     }
 
