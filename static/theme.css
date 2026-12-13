@@ -504,3 +504,67 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--theme-coffee);
     .auth-mountains { width: calc(100% + 48px); margin: 12px -24px 0; height: 64px; }
     .auth-shell > .card { padding: 26px 22px 22px; }
 }
+
+/* =========================================================
+   忘記密碼（/static/forgot-password.js）
+   ========================================================= */
+button.forgot-password-link {
+    display: block;
+    margin: 6px 0 0 auto;
+    padding: 2px 4px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--theme-salt-dark);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+button.forgot-password-link:hover {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    color: var(--theme-coffee);
+    text-decoration: underline;
+}
+.forgot-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 6000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(62, 49, 40, 0.42);
+    backdrop-filter: blur(3px);
+    animation: forgot-fade 0.2s ease both;
+}
+.forgot-overlay.is-leaving { animation: forgot-fade 0.2s ease reverse both; }
+.forgot-dialog {
+    width: min(360px, 100%);
+    padding: 28px 26px 22px;
+    background: var(--theme-card);
+    border: 1px solid var(--theme-line);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(62, 49, 40, 0.28);
+    text-align: center;
+    color: var(--theme-ink);
+    animation: forgot-pop 0.32s var(--theme-ease) both;
+}
+.forgot-icon {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 12px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--theme-salt-light);
+    color: var(--theme-coffee);
+    font-size: 1.5rem;
+}
+.forgot-dialog h3 { margin: 0 0 8px; font-size: 1.2rem; color: var(--theme-ink); }
+.forgot-dialog p { margin: 0 0 20px; font-size: 0.95rem; line-height: 1.7; color: #5A4C42; }
+.forgot-dialog p strong { color: var(--theme-coffee); }
+.forgot-dialog .forgot-ok { width: 100%; }
+@keyframes forgot-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes forgot-pop {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
