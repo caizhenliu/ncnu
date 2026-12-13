@@ -262,6 +262,7 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             color: var(--text-soft); text-align: center; padding: 20px; line-height: 1.7;
         }
+        .btn-booking { margin-top: 14px; width: 100%; }
         .placeholder-hint { font-size: 0.85rem; color: var(--text-soft); margin-top: 8px; }
 
         /* 對話框 */
@@ -306,8 +307,6 @@
     <h1>📅暨大管理學院課務系統</h1>
     <div class="user-bar">
         <span id="userInfo" class="hidden"></span>
-        <!-- 租借：已登入直接進預約借用頁；沒登入先跳出登入小視窗，登入後再進 /bookings -->
-        <button id="btnBooking" class="btn-small" onclick="openBooking()">📦 租借</button>
         <button id="btnLogin" class="btn-secondary btn-small" onclick="window.location.href='/'">登入</button>
         <button id="btnLogout" class="btn-secondary btn-small hidden" onclick="logout()">登出</button>
     </div>
@@ -542,9 +541,13 @@
     }
 
     // ---------- 租借 ----------
-    function openBooking() {
+    // 租借：帶著教室編號（room_id）前往預約借用頁，該頁會自動選好「空間 / 教室編號」。
+    // 已登入直接前往；沒登入先跳出登入小視窗，登入後再前往。
+    let bookingTarget = '/bookings';
+    function openBooking(roomId) {
+        bookingTarget = roomId ? `/bookings?room=${encodeURIComponent(roomId)}` : '/bookings';
         if (getUser() && localStorage.getItem('se_token')) {
-            window.location.href = '/bookings';
+            window.location.href = bookingTarget;
             return;
         }
         document.getElementById('bookingLoginMsg').className = 'msg';
@@ -566,7 +569,7 @@
             // 與其他模組共用登入狀態（預約借用頁需要 se_user 和 se_token）
             localStorage.setItem('se_user', JSON.stringify(data.user));
             localStorage.setItem('se_token', data.token);
-            window.location.href = '/bookings';
+            window.location.href = bookingTarget;
         } catch (err) {
             msg.textContent = err.message;
             msg.className = 'msg error';
@@ -752,6 +755,9 @@
                         }).join('')}
                         <tr><th>狀態</th><td>${room.is_active ? '開放使用' : '<span class="status-off">已停用</span>'}</td></tr>
                     </table>
+                    ${room.is_active
+                        ? `<button type="button" class="btn-booking" onclick="openBooking(${Number(room.room_id)})">📦 租借這間教室</button>`
+                        : ''}
                 </div>
                 <div>
                     ${room.panorama_url

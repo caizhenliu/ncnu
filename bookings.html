@@ -724,6 +724,13 @@
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
 
+            // 從空間查詢頁按「租借這間教室」會帶 ?room=教室ID，自動選好該教室
+            const presetRoom = new URLSearchParams(window.location.search).get('room');
+            if (presetRoom && rooms.some(r => String(r.room_id) === presetRoom)) {
+                document.getElementById('bRoomId').value = presetRoom;
+                document.getElementById('calRoomSelect').value = presetRoom;
+            }
+
             document.getElementById('itemsCheckboxGroup').innerHTML = (opt.items || []).map(item => `
                 <label class="item-check">
                     <input type="checkbox" name="borrowItem" value="${escapeHtml(item)}">
