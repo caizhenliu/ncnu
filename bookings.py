@@ -295,7 +295,7 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
     if data.room_id is None and not data.borrowed_items:
-        raise HTTPException(status_code=400, detail="純借物品時請至少選擇一項物品")
+        raise HTTPException(status_code=400, detail="借物品時請至少選擇一項物品")
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:

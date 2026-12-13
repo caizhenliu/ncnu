@@ -434,7 +434,7 @@
                         <label class="borrow-mode-option">
                             <input type="radio" name="borrowMode" value="items" onchange="toggleItemOnlyBorrow()">
                             <span class="borrow-mode-card">
-                                <span>🎒 純借物品</span>
+                                <span>🎒 物品</span>
                                 <small>不需要預約教室</small>
                             </span>
                         </label>
@@ -1052,7 +1052,7 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 純借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}
