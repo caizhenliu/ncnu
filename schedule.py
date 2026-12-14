@@ -301,9 +301,26 @@ def create_schedule_notification(cur, teacher_id: int, course_id: int, course_na
         (teacher_id, course_id, course_name)
     )
 
+# 資料表結構檢查只需要在伺服器啟動後做一次。
+# ALTER TABLE 需要整張表的排他鎖：每次讀課表都執行的話，只要有其他連線（組員的伺服器、資料庫工具）
+# 正在使用 courses，所有請求都會排隊等鎖，曾經讓「讀取課表」卡了將近一分鐘、週課表一片空白。
+_schema_checked: set[str] = set()
+
+
+def _run_schema_check_once(cur, key: str, statements: list[str]):
+    if key in _schema_checked:
+        return
+    cur.execute("SET LOCAL lock_timeout = '5s'")   # 拿不到鎖就放棄，不要讓請求一直卡住
+    for statement in statements:
+        cur.execute(statement)
+    _schema_checked.add(key)
+
+
 def ensure_course_teacher_name_column(cur):
-    cur.execute("ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100)")
-    cur.execute("ALTER TABLE courses ALTER COLUMN teacher_id DROP NOT NULL")
+    _run_schema_check_once(cur, "courses.teacher_name", [
+        "ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100)",
+        "ALTER TABLE courses ALTER COLUMN teacher_id DROP NOT NULL",
+    ])
     cur.execute(
         """
         UPDATE courses c
@@ -398,6 +415,14 @@ def get_current_schedule_viewer(authorization: Optional[str] = Header(default=No
     return user
 
 def ensure_course_equipment_requests_table(cur):
+    if "schedule_equipment_requests" in _schema_checked:
+        return
+    cur.execute("SET LOCAL lock_timeout = '5s'")
+    _create_course_equipment_requests_table(cur)
+    _schema_checked.add("schedule_equipment_requests")
+
+
+def _create_course_equipment_requests_table(cur):
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS schedule_equipment_requests (
