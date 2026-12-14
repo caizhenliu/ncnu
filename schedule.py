@@ -159,6 +159,10 @@ SCHEDULE_ROOM_CODES = {
 COURSE_STATUSES = {"draft", "requested", "assigned"}
 ADMIN_COURSE_STATUSES = COURSE_STATUSES - {"draft"}
 
+def _format_conflict_time(value) -> str:
+    return str(value)[:5]
+
+
 def ensure_teacher_time_available(
     cur,
     teacher_id: Optional[int],
@@ -187,14 +191,105 @@ def ensure_teacher_time_available(
     cur.execute(query, values)
     conflict = cur.fetchone()
     if conflict:
-        conflict_start = str(conflict["start_time"])[:5]
-        conflict_end = str(conflict["end_time"])[:5]
+        conflict_start = _format_conflict_time(conflict["start_time"])
+        conflict_end = _format_conflict_time(conflict["end_time"])
         raise HTTPException(
             status_code=409,
             detail=(
                 f"授課老師已有課程「{conflict['course_name']}」排在 "
                 f"{conflict_start}–{conflict_end}，同一時段不可重複排課"
             )
+        )
+
+
+def ensure_assigned_schedule_available(
+    cur,
+    teacher_id: Optional[int],
+    teacher_name: Optional[str],
+    room_id: Optional[int],
+    day_of_week: int,
+    start_time: str,
+    end_time: str,
+    exclude_course_id: Optional[int] = None
+):
+    normalized_teacher_name = (teacher_name or "").strip()
+
+    if room_id is not None:
+        cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (1000 + day_of_week, room_id))
+    if teacher_id is not None:
+        cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (2000 + day_of_week, teacher_id))
+    elif normalized_teacher_name:
+        cur.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"teacher:{day_of_week}:{normalized_teacher_name}",)
+        )
+
+    conflict_reasons = []
+
+    if teacher_id is not None or normalized_teacher_name:
+        teacher_conditions = []
+        teacher_values = []
+        if teacher_id is not None:
+            teacher_conditions.append("c.teacher_id = %s")
+            teacher_values.append(teacher_id)
+        if normalized_teacher_name:
+            teacher_conditions.append("TRIM(COALESCE(c.teacher_name, '')) = %s")
+            teacher_values.append(normalized_teacher_name)
+
+        teacher_query = f"""
+            SELECT c.course_name, c.teacher_name, c.start_time, c.end_time
+            FROM courses c
+            WHERE c.schedule_status = 'assigned'
+              AND c.day_of_week = %s
+              AND c.start_time < CAST(%s AS TIME)
+              AND c.end_time > CAST(%s AS TIME)
+              AND ({' OR '.join(teacher_conditions)})
+        """
+        query_values = [day_of_week, end_time, start_time, *teacher_values]
+        if exclude_course_id is not None:
+            teacher_query += " AND c.course_id <> %s"
+            query_values.append(exclude_course_id)
+        teacher_query += " ORDER BY c.start_time ASC LIMIT 1"
+
+        cur.execute(teacher_query, query_values)
+        teacher_conflict = cur.fetchone()
+        if teacher_conflict:
+            teacher_label = normalized_teacher_name or (teacher_conflict.get("teacher_name") or "").strip() or "該授課教師"
+            conflict_reasons.append(
+                f"教師「{teacher_label}」與已指派課程「{teacher_conflict['course_name']}」"
+                f"（{_format_conflict_time(teacher_conflict['start_time'])}–{_format_conflict_time(teacher_conflict['end_time'])}）時段重疊"
+            )
+
+    if room_id is not None:
+        room_query = """
+            SELECT c.course_name, c.start_time, c.end_time, r.room_code
+            FROM courses c
+            LEFT JOIN rooms r ON r.room_id = c.room_id
+            WHERE c.schedule_status = 'assigned'
+              AND c.room_id = %s
+              AND c.day_of_week = %s
+              AND c.start_time < CAST(%s AS TIME)
+              AND c.end_time > CAST(%s AS TIME)
+        """
+        room_values = [room_id, day_of_week, end_time, start_time]
+        if exclude_course_id is not None:
+            room_query += " AND c.course_id <> %s"
+            room_values.append(exclude_course_id)
+        room_query += " ORDER BY c.start_time ASC LIMIT 1"
+
+        cur.execute(room_query, room_values)
+        room_conflict = cur.fetchone()
+        if room_conflict:
+            room_label = room_conflict.get("room_code") or f"ID:{room_id}"
+            conflict_reasons.append(
+                f"教室「{room_label}」與已指派課程「{room_conflict['course_name']}」"
+                f"（{_format_conflict_time(room_conflict['start_time'])}–{_format_conflict_time(room_conflict['end_time'])}）時段重疊"
+            )
+
+    if conflict_reasons:
+        raise HTTPException(
+            status_code=409,
+            detail="因衝突無法排課：\n" + "\n".join(conflict_reasons)
         )
 
 def create_schedule_notification(cur, teacher_id: int, course_id: int, course_name: str):
@@ -686,13 +781,24 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
                 teacher_name = current_user["full_name"]
             elif current_user["role"] == "admin":
                 teacher_id, teacher_name = resolve_teacher_assignment(cur, data.teacher_id, data.teacher_name)
-            ensure_teacher_time_available(
-                cur,
-                teacher_id,
-                data.day_of_week,
-                data.start_time,
-                data.end_time
-            )
+            if schedule_status == "assigned":
+                ensure_assigned_schedule_available(
+                    cur,
+                    teacher_id,
+                    teacher_name,
+                    data.room_id,
+                    data.day_of_week,
+                    data.start_time,
+                    data.end_time
+                )
+            else:
+                ensure_teacher_time_available(
+                    cur,
+                    teacher_id,
+                    data.day_of_week,
+                    data.start_time,
+                    data.end_time
+                )
             cur.execute(
                 """
                 INSERT INTO courses (course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, schedule_status)
@@ -775,7 +881,7 @@ def update_course(
             ensure_course_teacher_name_column(cur)
             cur.execute(
                 """
-                SELECT course_name, teacher_id, teacher_name, day_of_week, start_time, end_time, schedule_status
+                SELECT course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, schedule_status
                 FROM courses
                 WHERE course_id = %s
                 FOR UPDATE
@@ -808,9 +914,12 @@ def update_course(
                 fields["teacher_id"] = teacher_id
                 fields["teacher_name"] = teacher_name
             teacher_id = fields.get("teacher_id", course["teacher_id"])
+            teacher_name = fields.get("teacher_name", course["teacher_name"])
+            room_id = fields.get("room_id", course["room_id"])
             day_of_week = fields.get("day_of_week", course["day_of_week"])
             start_time = fields.get("start_time", str(course["start_time"]))
             end_time = fields.get("end_time", str(course["end_time"]))
+            target_status = fields.get("schedule_status", course["schedule_status"])
             if not isinstance(day_of_week, int) or not 1 <= day_of_week <= 7:
                 raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
             if not isinstance(start_time, str) or not isinstance(end_time, str) or start_time >= end_time:
@@ -818,20 +927,34 @@ def update_course(
 
             schedule_changed = (
                 teacher_id != course["teacher_id"]
+                or (teacher_name or "").strip() != (course["teacher_name"] or "").strip()
+                or room_id != course["room_id"]
                 or day_of_week != course["day_of_week"]
                 or start_time != str(course["start_time"])
                 or end_time != str(course["end_time"])
                 or "schedule_status" in fields
             )
             if schedule_changed:
-                ensure_teacher_time_available(
-                    cur,
-                    teacher_id,
-                    day_of_week,
-                    start_time,
-                    end_time,
-                    exclude_course_id=course_id
-                )
+                if target_status == "assigned":
+                    ensure_assigned_schedule_available(
+                        cur,
+                        teacher_id,
+                        teacher_name,
+                        room_id,
+                        day_of_week,
+                        start_time,
+                        end_time,
+                        exclude_course_id=course_id
+                    )
+                else:
+                    ensure_teacher_time_available(
+                        cur,
+                        teacher_id,
+                        day_of_week,
+                        start_time,
+                        end_time,
+                        exclude_course_id=course_id
+                    )
 
             set_clauses = [f"{col} = %s" for col in fields.keys()]
             values = list(fields.values()) + [course_id]

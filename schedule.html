@@ -366,6 +366,7 @@
         }
         .notice-actions { display: flex; justify-content: center; margin-top: 18px; }
         .course-delete-confirm-modal { z-index: 2100; }
+        #noticeModal { z-index: 2200; }
         .course-delete-confirm-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
         .admin-course-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
         @keyframes course-submit-pop {
@@ -975,12 +976,15 @@
         modal.setAttribute('aria-hidden', 'true');
     }
 
-    function showCenteredNotice(message) {
+    function showCenteredNotice(message, title = '提示') {
         const modal = document.getElementById('noticeModal');
         if (!modal.classList.contains('is-open')) {
             noticeReturnFocusElement = document.activeElement;
         }
-        noticeQueue.push(String(message));
+        noticeQueue.push({
+            message: String(message),
+            title: String(title || '提示')
+        });
         if (!modal.classList.contains('is-open')) {
             displayNextNotice();
         }
@@ -989,7 +993,9 @@
     function displayNextNotice() {
         if (noticeQueue.length === 0) return;
 
-        document.getElementById('noticeMessage').textContent = noticeQueue.shift();
+        const nextNotice = noticeQueue.shift();
+        document.getElementById('noticeTitle').textContent = nextNotice.title;
+        document.getElementById('noticeMessage').textContent = nextNotice.message;
         const modal = document.getElementById('noticeModal');
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
@@ -2022,6 +2028,57 @@
         return conflictCourseIds;
     }
 
+    function getCourseTeacherNameForMatch(course) {
+        const directName = (course?.teacher_name || '').trim();
+        if (directName) return directName;
+        if (course?.teacher_id == null) return '';
+        return (dbTeachers.find(teacher => Number(teacher.user_id) === Number(course.teacher_id))?.full_name || '').trim();
+    }
+
+    function findAssignedScheduleConflict(candidate, excludeCourseId = null) {
+        const targetDay = Number(candidate.day_of_week);
+        const targetStart = candidate.start_time;
+        const targetEnd = candidate.end_time;
+        const targetTeacherId = candidate.teacher_id != null ? Number(candidate.teacher_id) : null;
+        const targetTeacherName = getCourseTeacherNameForMatch(candidate);
+        const targetRoomId = candidate.room_id != null ? Number(candidate.room_id) : null;
+
+        const teacherConflicts = [];
+        const roomConflicts = [];
+
+        for (const existing of dbCourses) {
+            if (existing.schedule_status !== 'assigned') continue;
+            if (excludeCourseId !== null && Number(existing.course_id) === Number(excludeCourseId)) continue;
+            if (Number(existing.day_of_week) !== targetDay) continue;
+            if (!(existing.start_time < targetEnd && existing.end_time > targetStart)) continue;
+
+            const existingTeacherId = existing.teacher_id != null ? Number(existing.teacher_id) : null;
+            const existingTeacherName = getCourseTeacherNameForMatch(existing);
+            const sameTeacher =
+                (targetTeacherId !== null && existingTeacherId !== null && targetTeacherId === existingTeacherId) ||
+                (Boolean(targetTeacherName) && Boolean(existingTeacherName) && targetTeacherName === existingTeacherName);
+
+            if (sameTeacher) {
+                const teacherLabel = targetTeacherName || existingTeacherName || '該授課教師';
+                teacherConflicts.push(
+                    `教師「${teacherLabel}」與已指派課程「${existing.course_name}」（${existing.start_time.slice(0, 5)}–${existing.end_time.slice(0, 5)}）時段重疊`
+                );
+            }
+
+            if (targetRoomId !== null && existing.room_id != null && Number(existing.room_id) === targetRoomId) {
+                const room = dbRooms.find(item => Number(item.room_id) === targetRoomId);
+                const roomLabel = room?.room_code || `ID:${targetRoomId}`;
+                roomConflicts.push(
+                    `教室「${roomLabel}」與已指派課程「${existing.course_name}」（${existing.start_time.slice(0, 5)}–${existing.end_time.slice(0, 5)}）時段重疊`
+                );
+            }
+        }
+
+        const reasons = [...teacherConflicts, ...roomConflicts];
+        if (reasons.length === 0) return null;
+        return `每週${DAY_NAMES[targetDay]} ${targetStart.slice(0, 5)}–${targetEnd.slice(0, 5)} 無法排課：\n${reasons.join('\n')}`;
+    }
+
     function renderConflictList(courses, filterType = null) {
         const conflictDiv = document.getElementById('conflictList');
         const conflictMap = new Map();
@@ -2445,6 +2502,20 @@
         const newEnd = snappedEnd.toTimeString().slice(0, 8);
 
         if (course.schedule_status === 'assigned') {
+            const conflictMessage = findAssignedScheduleConflict(
+                {
+                    ...course,
+                    day_of_week: newDayOfWeek,
+                    start_time: newStart,
+                    end_time: newEnd
+                },
+                course.course_id
+            );
+            if (conflictMessage) {
+                info.revert();
+                showCenteredNotice(conflictMessage, '因衝突無法排課');
+                return;
+            }
             const oldSchedule =
                 `每週${DAY_NAMES[course.day_of_week]} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}`;
             const newSchedule =
@@ -2471,7 +2542,9 @@
             });
             if (!response.ok) {
                 const error = await response.json();
-                throw new Error(error.detail || '儲存課程時間失敗');
+                const err = new Error(error.detail || '儲存課程時間失敗');
+                err.status = response.status;
+                throw err;
             }
 
             if (course) {
@@ -2484,7 +2557,11 @@
             renderScheduleView(dbCourses, user);
         } catch (error) {
             info.revert();
-            alert(`課程時間更新失敗：${error.message}`);
+            if (error.status === 409) {
+                showCenteredNotice(error.message, '因衝突無法排課');
+            } else {
+                alert(`課程時間更新失敗：${error.message}`);
+            }
         }
     }
 
@@ -3011,6 +3088,12 @@
         const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
         if (!course || course.schedule_status !== 'requested') return;
 
+        const conflictMessage = findAssignedScheduleConflict(course, course.course_id);
+        if (conflictMessage) {
+            showCenteredNotice(conflictMessage, '因衝突無法排課');
+            return;
+        }
+
         const courseId = adminCourseModalCourseId;
         const button = document.getElementById('adminCourseConfirmButton');
         button.disabled = true;
@@ -3023,13 +3106,19 @@
             });
             if (!response.ok) {
                 const error = await response.json();
-                throw new Error(error.detail || '確認排課失敗');
+                const err = new Error(error.detail || '確認排課失敗');
+                err.status = response.status;
+                throw err;
             }
             closeAdminCourseModal(null, true, false);
             await refreshAllViews();
             alert('排課已確認並完成指派。');
         } catch (error) {
-            alert(`確認排課失敗：${error.message}`);
+            if (error.status === 409) {
+                showCenteredNotice(error.message, '因衝突無法排課');
+            } else {
+                alert(`確認排課失敗：${error.message}`);
+            }
         } finally {
             button.disabled = false;
             isSavingAdminCourse = false;
@@ -3161,6 +3250,13 @@
             alert('結束時間必須晚於開始時間！');
             return;
         }
+        if (user.role === 'admin' && !editId) {
+            const conflictMessage = findAssignedScheduleConflict(payload);
+            if (conflictMessage) {
+                showCenteredNotice(conflictMessage, '因衝突無法排課');
+                return;
+            }
+        }
 
         const url = editId ? `${API_BASE}/schedules/courses/${editId}` : `${API_BASE}/schedules/courses`;
         const method = editId ? 'PUT' : 'POST';
@@ -3173,7 +3269,11 @@
 
         if (!res.ok) {
             const err = await res.json();
-            alert(err.detail || '儲存失敗');
+            if (res.status === 409) {
+                showCenteredNotice(err.detail || '因衝突無法排課', '因衝突無法排課');
+            } else {
+                alert(err.detail || '儲存失敗');
+            }
             return;
         }
 
