@@ -706,36 +706,49 @@
 
     </div>
 
-    <!-- 右側欄：時間衝突警示（管理員）＋ 純星期週課表日曆 -->
+    <!-- 右側欄：時間衝突警示（管理員）／查詢教師或教室課表（學生） ＋ 純星期週課表日曆 -->
     <div class="right-panel">
         <div class="card" id="adminScheduleFilterCard" style="display:none;">
             <h2><i class="ic ic-search" aria-hidden="true"></i>課表衝突查詢（管理員）</h2>
             <div class="time-row">
                 <div class="form-group">
-                    <label>查詢方式</label>
+                    <label for="scheduleFilterType">查詢方式</label>
                     <select id="scheduleFilterType" onchange="updateScheduleFilterTargets()">
                         <option value="room">教室課表查詢</option>
                         <option value="teacher">教師課表查詢</option>
                     </select>
                 </div>
                 <div class="form-group" id="scheduleRoomFilterGroup">
-                    <label>教室</label>
+                    <label for="scheduleRoomFilterTarget">教室</label>
                     <select id="scheduleRoomFilterTarget"></select>
                 </div>
                 <div class="form-group" id="scheduleDepartmentFilterGroup" style="display:none;">
-                    <label>系所</label>
+                    <label for="scheduleDepartmentFilterTarget">系所</label>
                     <select id="scheduleDepartmentFilterTarget" onchange="updateScheduleFilterTargets()"></select>
                 </div>
                 <div class="form-group" id="scheduleTeacherFilterGroup" style="display:none;">
-                    <label>教師</label>
+                    <label for="scheduleTeacherFilterTarget">教師</label>
                     <select id="scheduleTeacherFilterTarget"></select>
                 </div>
+                <div class="form-group" id="scheduleDayFilterGroup" style="display:none;">
+                    <label for="scheduleDayFilterTarget">星期（進階）</label>
+                    <select id="scheduleDayFilterTarget">
+                        <option value="all">所有星期</option>
+                        <option value="1">星期一</option>
+                        <option value="2">星期二</option>
+                        <option value="3">星期三</option>
+                        <option value="4">星期四</option>
+                        <option value="5">星期五</option>
+                        <option value="6">星期六</option>
+                        <option value="7">星期日</option>
+                    </select>
+                </div>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" onclick="applyScheduleFilter()">查詢</button>
                 <button type="button" class="btn-secondary" onclick="clearScheduleFilter()">清除查詢</button>
             </div>
-            
+            <div id="scheduleFilterResults" style="margin-top:16px; display:none;"></div>
         </div>
 
         <div class="conflict-box" id="conflictSection" style="display:none;">
@@ -755,6 +768,32 @@
                 <span>管理員可拖曳已指派課程（儲存前需確認）；教師僅能拖曳預覽課程；待指派申請只能取消</span>
                 <span id="temporaryBookingApprovedLegend" style="display:none;"><i class="schedule-status-dot" style="background:#00897B;"></i>臨時教室借用（已核准）</span>
                 <span id="temporaryBookingPendingLegend" style="display:none;"><i class="schedule-status-dot" style="background:#FB8C00;"></i>臨時教室借用（待審核）</span>
+            </div>
+            <div id="calendarInlineFilterBar" style="display:none; margin-bottom:12px; padding:10px 12px; background:#FAF7F0; border:1px solid var(--border-soft); border-radius:10px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:end; gap:10px;">
+                    <div class="form-group" style="margin:0; min-width:130px; flex:0 1 150px;">
+                        <label for="calendarFilterType" style="font-size:0.8rem; margin-bottom:4px;">課表篩選</label>
+                        <select id="calendarFilterType" onchange="onCalendarFilterTypeChange()">
+                            <option value="room">教室課表</option>
+                            <option value="teacher">教師課表</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="calendarRoomFilterGroup" style="margin:0; min-width:180px; flex:1 1 200px;">
+                        <label for="calendarRoomFilterTarget" style="font-size:0.8rem; margin-bottom:4px;">教室</label>
+                        <select id="calendarRoomFilterTarget" onchange="applyCalendarInlineFilter()"></select>
+                    </div>
+                    <div class="form-group" id="calendarDepartmentFilterGroup" style="margin:0; min-width:170px; flex:1 1 180px; display:none;">
+                        <label for="calendarDepartmentFilterTarget" style="font-size:0.8rem; margin-bottom:4px;">系所</label>
+                        <select id="calendarDepartmentFilterTarget" onchange="onCalendarDepartmentFilterChange()"></select>
+                    </div>
+                    <div class="form-group" id="calendarTeacherFilterGroup" style="margin:0; min-width:150px; flex:1 1 160px; display:none;">
+                        <label for="calendarTeacherFilterTarget" style="font-size:0.8rem; margin-bottom:4px;">教師</label>
+                        <select id="calendarTeacherFilterTarget" onchange="applyCalendarInlineFilter()"></select>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="btn-secondary" style="width:auto; padding:8px 12px; font-size:0.85rem;" onclick="clearScheduleFilter()">顯示全部</button>
+                    </div>
+                </div>
             </div>
             <div class="calendar-toolbar">
                 <div class="calendar-navigation" aria-label="週課表日期切換">
@@ -1607,6 +1646,8 @@
         document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isStudent);
         document.getElementById('adminScheduleFilterCard').style.display =
             user.role === 'admin' || isStudent ? 'block' : 'none';
+        document.getElementById('calendarInlineFilterBar').style.display =
+            user.role === 'admin' || isStudent ? 'block' : 'none';
         const legendItems = document.querySelectorAll('.schedule-status-legend > span');
         if (!isStudent) {
             [0, 1, 2, 3].forEach(index => {
@@ -1620,6 +1661,10 @@
             document.getElementById('teacherId').required = true;
             document.getElementById('adminScheduleFilterCard').querySelector('h2').innerHTML =
                 '<i class="ic ic-search" aria-hidden="true"></i>課表衝突查詢（管理員）';
+            document.getElementById('scheduleDayFilterGroup').style.display = 'none';
+            document.getElementById('scheduleFilterResults').style.display = 'none';
+            document.getElementById('scheduleFilterResults').innerHTML = '';
+            setRightQueryTabLabel('衝突查詢');
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
             document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
             document.getElementById('teacherSelectGroup').style.display = 'block';
@@ -1641,15 +1686,18 @@
             document.getElementById('conflictSection').style.display = 'none';
             document.getElementById('userApprovalButton').style.display = 'none';
             document.getElementById('moduleMenuDivider').style.display = 'none';
-            document.getElementById('scheduleFilterType').value = 'teacher';
-            document.getElementById('scheduleFilterType').closest('.form-group').style.display = 'none';
-            document.getElementById('scheduleRoomFilterGroup').style.display = 'none';
-            document.getElementById('adminScheduleFilterCard').querySelector('h2').innerHTML = '<i class="ic ic-search" aria-hidden="true"></i>教師課表查詢';
+            document.getElementById('scheduleFilterType').closest('.form-group').style.display = '';
+            document.getElementById('scheduleFilterType').value = 'room';
+            document.getElementById('scheduleDayFilterGroup').style.display = '';
+            document.getElementById('scheduleFilterResults').style.display = 'block';
+            document.getElementById('adminScheduleFilterCard').querySelector('h2').innerHTML = '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表';
+            setRightQueryTabLabel('查詢教師／教室課表');
             document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>已確認指派課程';
             document.getElementById('dragHint').textContent = '僅供查看已確認指派的教師課表';
             activeScheduleFilter = null;
             document.getElementById('scheduleDepartmentFilterTarget').value = '';
             document.getElementById('scheduleTeacherFilterTarget').value = '';
+            document.getElementById('scheduleDayFilterTarget').value = 'all';
             [0, 1, 2, 3].forEach(index => {
                 if (legendItems[index]) legendItems[index].style.display = 'none';
             });
@@ -1794,24 +1842,120 @@
             departmentTeachers.map(name => `<option value="${name}">${name}</option>`).join('');
         teacherSelect.disabled = !departmentSelect.value;
         teacherSelect.value = selectedTeacher;
+
+        syncCalendarInlineFilterTargets();
+    }
+
+    function syncCalendarInlineFilterTargets() {
+        const calType = document.getElementById('calendarFilterType');
+        if (!calType) return;
+        const type = calType.value || 'room';
+        document.getElementById('calendarRoomFilterGroup').style.display = type === 'room' ? 'block' : 'none';
+        document.getElementById('calendarDepartmentFilterGroup').style.display = type === 'teacher' ? 'block' : 'none';
+        document.getElementById('calendarTeacherFilterGroup').style.display = type === 'teacher' ? 'block' : 'none';
+
+        const roomSelect = document.getElementById('calendarRoomFilterTarget');
+        const selectedRoom = roomSelect.value ||
+            (activeScheduleFilter?.type === 'room' ? String(activeScheduleFilter.value) : 'all');
+        roomSelect.innerHTML = '<option value="all">所有教室</option>' +
+            dbScheduleRooms.map(room =>
+                `<option value="${room.room_id}">${room.room_code} - ${room.room_name}</option>`
+            ).join('');
+        roomSelect.value = selectedRoom || 'all';
+
+        const deptSelect = document.getElementById('calendarDepartmentFilterTarget');
+        const selectedDept = deptSelect.value ||
+            (activeScheduleFilter?.type === 'teacher' ? activeScheduleFilter.department : '');
+        deptSelect.innerHTML = '<option value="">請選擇系所</option>' +
+            dbDepartments.map(department =>
+                `<option value="${department}">${department}</option>`
+            ).join('');
+        deptSelect.value = selectedDept;
+
+        const teacherSelect = document.getElementById('calendarTeacherFilterTarget');
+        const selectedTeacher = teacherSelect.value ||
+            (activeScheduleFilter?.type === 'teacher' &&
+                activeScheduleFilter.department === deptSelect.value
+                ? activeScheduleFilter.value
+                : '');
+        const deptTeachers = dbTeachersByDepartment[deptSelect.value] || [];
+        teacherSelect.innerHTML = '<option value="">請選擇教師</option>' +
+            deptTeachers.map(name => `<option value="${name}">${name}</option>`).join('');
+        teacherSelect.disabled = !deptSelect.value;
+        teacherSelect.value = selectedTeacher;
+    }
+
+    function onCalendarFilterTypeChange() {
+        const type = document.getElementById('calendarFilterType').value;
+        document.getElementById('calendarRoomFilterTarget').value = 'all';
+        document.getElementById('calendarDepartmentFilterTarget').value = '';
+        document.getElementById('calendarTeacherFilterTarget').value = '';
+        syncCalendarInlineFilterTargets();
+        if (type === 'room') {
+            applyCalendarInlineFilter();
+        } else {
+            activeScheduleFilter = null;
+            renderScheduleView(dbCourses, getCurrentUser());
+        }
+    }
+
+    function onCalendarDepartmentFilterChange() {
+        document.getElementById('calendarTeacherFilterTarget').value = '';
+        syncCalendarInlineFilterTargets();
+        activeScheduleFilter = null;
+        renderScheduleView(dbCourses, getCurrentUser());
+    }
+
+    function applyCalendarInlineFilter() {
+        const type = document.getElementById('calendarFilterType').value;
+        if (type === 'room') {
+            const selectedRoom = document.getElementById('calendarRoomFilterTarget').value;
+            if (selectedRoom === 'all') {
+                activeScheduleFilter = null;
+            } else {
+                const value = Number(selectedRoom);
+                activeScheduleFilter = value ? { type: 'room', value } : null;
+            }
+        } else {
+            const department = document.getElementById('calendarDepartmentFilterTarget').value;
+            const value = document.getElementById('calendarTeacherFilterTarget').value;
+            if (department && value) {
+                activeScheduleFilter = { type: 'teacher', department, value };
+            } else {
+                activeScheduleFilter = null;
+            }
+        }
+        renderScheduleView(dbCourses, getCurrentUser());
+    }
+
+    function setRightQueryTabLabel(label) {
+        const buttons = document.querySelectorAll('#mainAppSection .right-panel > .subtabs .subtab');
+        const queryButton = buttons[1];
+        if (!queryButton) return;
+        const icon = queryButton.querySelector('i');
+        queryButton.replaceChildren();
+        if (icon) queryButton.appendChild(icon);
+        queryButton.appendChild(document.createTextNode(label));
     }
 
     function applyScheduleFilter() {
         const type = document.getElementById('scheduleFilterType').value;
+        const dayOfWeek = document.getElementById('scheduleDayFilterTarget')?.value || 'all';
+
         if (type === 'room') {
             const selectedRoom = document.getElementById('scheduleRoomFilterTarget').value;
-            if (selectedRoom === 'all') {
+            if (selectedRoom === 'all' && dayOfWeek === 'all') {
                 activeScheduleFilter = null;
                 renderScheduleView(dbCourses, getCurrentUser());
                 return;
             }
 
-            const value = Number(selectedRoom);
-            if (!value) {
+            const value = selectedRoom === 'all' ? 'all' : Number(selectedRoom);
+            if (selectedRoom !== 'all' && !value) {
                 alert('請先選擇教室！');
                 return;
             }
-            activeScheduleFilter = { type, value };
+            activeScheduleFilter = { type, value, dayOfWeek };
         } else {
             const department = document.getElementById('scheduleDepartmentFilterTarget').value;
             const value = document.getElementById('scheduleTeacherFilterTarget').value;
@@ -1819,24 +1963,27 @@
                 alert('請先選擇系所與教師！');
                 return;
             }
-            activeScheduleFilter = { type, department, value };
+            activeScheduleFilter = { type, department, value, dayOfWeek };
         }
 
-        if (!activeScheduleFilter) {
-            alert('請先選擇教室或教師！');
-            return;
-        }
         renderScheduleView(dbCourses, getCurrentUser());
     }
 
     function clearScheduleFilter() {
         activeScheduleFilter = null;
-        const user = getCurrentUser();
-        document.getElementById('scheduleFilterType').value =
-            user?.role === 'student' ? 'teacher' : 'room';
+        document.getElementById('scheduleFilterType').value = 'room';
         document.getElementById('scheduleDepartmentFilterTarget').value = '';
         document.getElementById('scheduleRoomFilterTarget').value = 'all';
         document.getElementById('scheduleTeacherFilterTarget').value = '';
+        if (document.getElementById('scheduleDayFilterTarget')) {
+            document.getElementById('scheduleDayFilterTarget').value = 'all';
+        }
+        if (document.getElementById('calendarFilterType')) {
+            document.getElementById('calendarFilterType').value = 'room';
+            document.getElementById('calendarRoomFilterTarget').value = 'all';
+            document.getElementById('calendarDepartmentFilterTarget').value = '';
+            document.getElementById('calendarTeacherFilterTarget').value = '';
+        }
         updateScheduleFilterTargets();
         renderScheduleView(dbCourses, getCurrentUser());
     }
@@ -1856,14 +2003,68 @@
             courseMatchesTeacher(course, user.full_name);
     }
 
+    function renderScheduleFilterResults(visibleCourses) {
+        const container = document.getElementById('scheduleFilterResults');
+        if (!container) return;
+
+        if (!activeScheduleFilter) {
+            container.innerHTML = '<div style="color:#76675F; font-size:0.9rem;">請選擇「教室課表查詢」或「教師課表查詢」（可搭配星期進階篩選），點擊「查詢」即可檢視已指派課表。</div>';
+            return;
+        }
+
+        const roomById = new Map(dbRooms.map(room => [room.room_id, room]));
+
+        const headerHtml = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <strong style="color:var(--text-dark);">查詢結果：共 ${visibleCourses.length} 筆課程</strong>
+                <button type="button" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.85rem;" onclick="window.scheduleRightTabs?.activate('calendar')">在週課表檢視</button>
+            </div>
+        `;
+
+        if (visibleCourses.length === 0) {
+            container.innerHTML = headerHtml + '<div style="color:#888; font-size:0.9rem;">目前查詢條件下沒有已指派課程資料。</div>';
+            return;
+        }
+
+        const sorted = [...visibleCourses].sort((a, b) =>
+            Number(a.day_of_week) - Number(b.day_of_week) || a.start_time.localeCompare(b.start_time)
+        );
+
+        const itemsHtml = sorted.map(course => {
+            const room = roomById.get(course.room_id);
+            const roomLabel = room ? `${room.room_code}（${room.room_name}）` : '未指定教室';
+            const teacherLabel = getCourseTeacherName(course) || '未指定教師';
+            return `
+                <div class="course-item">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <strong>${course.course_name}</strong>
+                        <span class="status-badge status-assigned">已指派</span>
+                    </div>
+                    <div style="font-size:0.88rem; color:#6D5E55; margin-top:4px;">
+                        每週${DAY_NAMES[course.day_of_week]} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)} ｜ 教師：${teacherLabel} ｜ 教室：${roomLabel}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = headerHtml + itemsHtml;
+    }
+
     function renderScheduleView(courses, user) {
         let visibleCourses = coursesForUser(courses, user);
         if ((user.role === 'admin' || user.role === 'student') && activeScheduleFilter) {
-            visibleCourses = courses.filter(course =>
-                activeScheduleFilter.type === 'room'
-                    ? course.room_id === activeScheduleFilter.value
-                    : courseMatchesTeacher(course, activeScheduleFilter.value)
-            );
+            visibleCourses = visibleCourses.filter(course => {
+                if (activeScheduleFilter.type === 'room' && activeScheduleFilter.value !== 'all') {
+                    if (course.room_id !== activeScheduleFilter.value) return false;
+                }
+                if (activeScheduleFilter.type === 'teacher' && activeScheduleFilter.value) {
+                    if (!courseMatchesTeacher(course, activeScheduleFilter.value)) return false;
+                }
+                if (activeScheduleFilter.dayOfWeek && activeScheduleFilter.dayOfWeek !== 'all') {
+                    if (Number(course.day_of_week) !== Number(activeScheduleFilter.dayOfWeek)) return false;
+                }
+                return true;
+            });
         }
 
         if (user.role === 'admin') {
@@ -1873,6 +2074,8 @@
             } else {
                 renderConflictList(visibleCourses, activeScheduleFilter?.type || null);
             }
+        } else if (user.role === 'student') {
+            renderScheduleFilterResults(visibleCourses);
         }
         renderCalendar(visibleCourses, user);
     }
@@ -1969,11 +2172,22 @@
 
     function renderCourseList(courses, user) {
         const container = document.getElementById('courseListContainer');
-        const visibleCourses = user.role === 'admin' 
-            ? courses 
-            : courses;
         const roomById = new Map(dbRooms.map(room => [room.room_id, room]));
         const teacherById = new Map(dbTeachers.map(teacher => [teacher.user_id, teacher]));
+        const getTeacherLabel = c =>
+            (c.teacher_name || teacherById.get(c.teacher_id)?.full_name || `老師ID:${c.teacher_id || ''}`).trim();
+
+        const visibleCourses = user.role === 'admin'
+            ? [...courses].sort((a, b) => {
+                const teacherCmp = getTeacherLabel(a).localeCompare(getTeacherLabel(b), 'zh-Hant');
+                if (teacherCmp !== 0) return teacherCmp;
+                const dayCmp = Number(a.day_of_week) - Number(b.day_of_week);
+                if (dayCmp !== 0) return dayCmp;
+                const timeCmp = String(a.start_time).localeCompare(String(b.start_time));
+                if (timeCmp !== 0) return timeCmp;
+                return String(a.course_name).localeCompare(String(b.course_name), 'zh-Hant');
+            })
+            : courses;
 
         if (visibleCourses.length === 0) {
             container.innerHTML = '<p style="color:#888; font-size:0.9rem;">目前尚無排課資料。</p>';
@@ -1982,9 +2196,8 @@
 
         container.innerHTML = visibleCourses.map(c => {
             const room = roomById.get(c.room_id);
-            const teacher = teacherById.get(c.teacher_id);
             const roomLabel = room ? `${room.room_code} ${room.room_name}` : '未指定教室';
-            const teacherLabel = c.teacher_name || teacher?.full_name || `老師ID:${c.teacher_id}`;
+            const teacherLabel = getTeacherLabel(c);
             const status = {
                 draft: { className: 'status-draft', label: '預覽中（尚未送出）' },
                 requested: { className: 'status-requested', label: '已送出申請・待管理員排課' },
@@ -3381,7 +3594,7 @@
             { id: 'form', icon: 'plus-circle', label: '登記排課', panels: [document.getElementById('courseForm')?.closest('.card')] },
             { id: 'list', icon: 'clipboard', label: '排課清單', panels: [document.getElementById('courseListContainer')?.closest('.card')] }
         ], { key: 'schedule-left', label: '排課功能' });
-        SubTabs.create(right, [
+        window.scheduleRightTabs = SubTabs.create(right, [
             { id: 'calendar', icon: 'calendar-days', label: '週課表', panels: [document.getElementById('calendar')?.closest('.card')] },
             { id: 'conflict', icon: 'search', label: '衝突查詢', panels: ['#adminScheduleFilterCard', '#conflictSection'] }
         ], { key: 'schedule-right', label: '課表檢視' });
