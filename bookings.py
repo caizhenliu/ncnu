@@ -7,7 +7,15 @@ from sessions import get_session
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings 空間/物品預約借用模組"])
 
-DEFAULT_BORROW_ITEMS = ["鑰匙", "投影筆", "筆電", "無線麥克風", "延長線", "HDMI轉接頭"]
+DEFAULT_ITEM_INVENTORY = {
+    "鑰匙": 5,
+    "投影筆": 5,
+    "筆電": 3,
+    "無線麥克風": 4,
+    "延長線": 6,
+    "HDMI轉接頭": 5,
+}
+DEFAULT_BORROW_ITEMS = list(DEFAULT_ITEM_INVENTORY.keys())
 
 
 class BookingCreate(BaseModel):
@@ -67,6 +75,47 @@ def ensure_course_equipment_requests_table(cur):
         )
         """
     )
+
+
+def get_used_item_counts(cur, target_date: date, start_time: str, end_time: str) -> dict:
+    used_counts = {name: 0 for name in DEFAULT_ITEM_INVENTORY}
+
+    cur.execute(
+        """
+        SELECT borrowed_items
+        FROM bookings
+        WHERE booking_date = %s
+          AND review_status IN ('pending', 'approved')
+          AND pickup_status <> 'returned'
+          AND start_time < %s::time
+          AND end_time > %s::time
+        """,
+        (target_date, end_time, start_time),
+    )
+    for row in cur.fetchall():
+        for item in (row["borrowed_items"] or []):
+            if item in used_counts:
+                used_counts[item] += 1
+
+    ensure_course_equipment_requests_table(cur)
+    cur.execute(
+        """
+        SELECT borrowed_items
+        FROM schedule_equipment_requests
+        WHERE booking_date = %s
+          AND review_status IN ('pending', 'approved')
+          AND pickup_status <> 'returned'
+          AND start_time < %s::time
+          AND end_time > %s::time
+        """,
+        (target_date, end_time, start_time),
+    )
+    for row in cur.fetchall():
+        for item in (row["borrowed_items"] or []):
+            if item in used_counts:
+                used_counts[item] += 1
+
+    return used_counts
 
 
 def check_time_conflict(
@@ -135,7 +184,12 @@ def check_time_conflict(
 
 
 @router.get("/options")
-def get_booking_options(current_user: dict = Depends(get_current_user)):
+def get_booking_options(
+    booking_date: Optional[date] = None,
+    start_time: Optional[str] = None,
+    end_time: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -147,7 +201,25 @@ def get_booking_options(current_user: dict = Depends(get_current_user)):
                 """
             )
             rooms = cur.fetchall()
-    return {"rooms": rooms, "items": DEFAULT_BORROW_ITEMS}
+
+            used_counts = {name: 0 for name in DEFAULT_ITEM_INVENTORY}
+            if booking_date and start_time and end_time:
+                used_counts = get_used_item_counts(cur, booking_date, start_time, end_time)
+
+    items_with_stock = []
+    for name, total in DEFAULT_ITEM_INVENTORY.items():
+        remaining = max(0, total - used_counts.get(name, 0))
+        items_with_stock.append({
+            "name": name,
+            "total": total,
+            "available": remaining,
+        })
+
+    return {
+        "rooms": rooms,
+        "items": DEFAULT_BORROW_ITEMS,
+        "items_stock": items_with_stock,
+    }
 
 
 @router.get("/weekly")
@@ -322,6 +394,18 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                     raise HTTPException(status_code=409, detail="請勿重複送出！您在此時段已有相同的預約申請。")
                 if data.room_id is not None and eb["room_id"] == data.room_id:
                     raise HTTPException(status_code=409, detail=f"您於 {data.booking_date} {eb['s']}~{eb['e']} 已有該教室的預約申請，請勿重複送出！")
+
+            # 檢查勾選物品的庫存數量是否足夠
+            if data.borrowed_items:
+                used_counts = get_used_item_counts(cur, data.booking_date, data.start_time, data.end_time)
+                for req_item in data.borrowed_items:
+                    if req_item in DEFAULT_ITEM_INVENTORY:
+                        if used_counts[req_item] >= DEFAULT_ITEM_INVENTORY[req_item]:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"庫存不足：「{req_item}」在該時段已全數借出！",
+                            )
+
             if data.room_id is not None:
                 cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
                 room = cur.fetchone()
