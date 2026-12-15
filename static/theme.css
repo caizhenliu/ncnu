@@ -759,3 +759,30 @@ label { color: #5E4F44; }
 @media (prefers-reduced-motion: reduce) {
     button, .fc .fc-timegrid-event, .fc .fc-daygrid-event { transition: none !important; }
 }
+
+/* =========================================================
+   背景美化：暖色光暈＋細點紋＋底部山稜線
+   用 CSS 偽元素畫，各頁面的 HTML 不用改；pointer-events: none 不擋點擊。
+   ========================================================= */
+
+/* ---------- 背景：暖色光暈＋細點紋＋底部山稜線 ---------- */
+body {
+    background:
+        radial-gradient(circle at 1px 1px, rgba(115, 93, 76, 0.09) 1px, transparent 1.6px) 0 0 / 22px 22px,
+        radial-gradient(900px 420px at 88% -80px, rgba(154, 181, 184, 0.42), transparent 70%),
+        radial-gradient(760px 520px at -6% 108%, rgba(201, 170, 140, 0.30), transparent 70%),
+        radial-gradient(520px 320px at 50% 40%, rgba(255, 253, 249, 0.55), transparent 75%),
+        linear-gradient(180deg, var(--theme-cream) 0, var(--theme-bg) 420px);
+    background-attachment: fixed;
+}
+body::before {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+    height: 190px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 190' preserveAspectRatio='none'%3E%3Cpath d='M0 120 C120 80 220 70 330 96 C440 122 520 60 650 52 C780 44 860 104 990 98 C1120 92 1220 40 1330 56 C1390 64 1420 80 1440 86 V190 H0Z' fill='%239AB5B8' fill-opacity='0.22'/%3E%3Cpath d='M0 150 C160 118 260 126 380 140 C520 156 600 112 760 110 C920 108 1000 150 1150 146 C1280 142 1360 118 1440 124 V190 H0Z' fill='%23A08A79' fill-opacity='0.16'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
+}
