@@ -156,7 +156,7 @@ def check_time_conflict(
 
     # 2. 檢查是否與「學期固定排課 (assigned)」衝堂（Python isoweekday: 1=週一 ~ 7=週日）
     day_of_week = target_date.isoweekday()
-    course_params = [room_id, day_of_week, end_time, start_time]
+    course_params = [room_id, day_of_week, end_time, start_time, target_date, target_date]
     own_course_sql = ""
     if own_teacher_id is not None:
         own_course_sql = "AND teacher_id <> %s"
@@ -164,18 +164,33 @@ def check_time_conflict(
 
     cur.execute(
         f"""
-        SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e
+        SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e,
+               COALESCE(start_date, '2026-09-07') AS start_date,
+               COALESCE(week_parity, 'all') AS week_parity
         FROM courses
         WHERE room_id = %s
           AND day_of_week = %s
           AND schedule_status = 'assigned'
           AND start_time < %s::time
           AND end_time > %s::time
+          AND COALESCE(start_date, '2026-09-07') <= %s
+          AND COALESCE(end_date, '2026-12-25') >= %s
           {own_course_sql}
         """,
         course_params,
     )
-    conflict_course = cur.fetchone()
+    course_rows = cur.fetchall()
+    conflict_course = None
+    for row in course_rows:
+        parity = row.get("week_parity") or "all"
+        if parity == "all":
+            conflict_course = row
+            break
+        course_start = row["start_date"]
+        week_num = ((target_date - course_start).days // 7) + 1
+        if (parity == "odd" and week_num % 2 == 1) or (parity == "even" and week_num % 2 == 0):
+            conflict_course = row
+            break
     if conflict_course:
         raise HTTPException(
             status_code=409,
@@ -266,13 +281,18 @@ def get_weekly_schedule(
                     c.day_of_week,
                     TO_CHAR(c.start_time, 'HH24:MI:SS') AS start_time,
                     TO_CHAR(c.end_time, 'HH24:MI:SS') AS end_time,
+                    TO_CHAR(COALESCE(c.start_date, '2026-09-07'), 'YYYY-MM-DD') AS start_date,
+                    TO_CHAR(COALESCE(c.end_date, '2026-12-25'), 'YYYY-MM-DD') AS end_date,
+                    COALESCE(c.week_parity, 'all') AS week_parity,
                     c.schedule_status
                 FROM courses c
                 JOIN users u ON c.teacher_id = u.user_id
                 WHERE c.room_id = %s
                   AND c.schedule_status = 'assigned'
+                  AND COALESCE(c.start_date, '2026-09-07') <= %s
+                  AND COALESCE(c.end_date, '2026-12-25') >= %s
                 """,
-                (room_id,),
+                (room_id, week_end, week_start),
             )
             courses = cur.fetchall()
 

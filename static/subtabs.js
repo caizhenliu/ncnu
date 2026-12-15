@@ -87,8 +87,10 @@
 
         function moveIndicator() {
             const tab = tabs.find(t => t.id === activeId);
-            if (!tab || bar.hidden || tab.button.hidden) return;
-            indicator.style.width = tab.button.offsetWidth + 'px';
+            if (!tab || tab.button.hidden) return;
+            const width = tab.button.offsetWidth;
+            if (!width) return;
+            indicator.style.width = width + 'px';
             indicator.style.transform = `translateX(${tab.button.offsetLeft}px)`;
         }
 

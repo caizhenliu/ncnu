@@ -312,11 +312,11 @@
 <body>
 
 <header>
-    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
+    <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
     <div class="user-bar">
-        <span id="userInfo" class="hidden"></span>
-        <button id="btnLogin" class="btn-secondary btn-small" onclick="window.location.href='/'">登入</button>
-        <button id="btnLogout" class="btn-secondary btn-small hidden" onclick="logout()">登出</button>
+        <span id="userInfo" class="hidden" style="display:inline-flex; align-items:center; gap:10px;"></span>
+        <button id="btnLogin" class="btn-secondary" onclick="window.location.href='/'">登入</button>
+        <button id="btnLogout" class="btn-secondary hidden" onclick="logout()">登出</button>
     </div>
 </header>
 
@@ -538,9 +538,10 @@
         if (window.setModuleNavigationVisible) {
             window.setModuleNavigationVisible(Boolean(user));
         }
+        const roleLabel = { admin: '系統管理員', teacher: '授課老師', student: '學生' }[user?.role] || user?.role || '';
         document.getElementById('userInfo').classList.toggle('hidden', !user);
         document.getElementById('userInfo').innerHTML = user
-            ? `${escapeHtml(user.full_name)} <span class="badge">${admin ? '管理員' : user.role === 'teacher' ? '老師' : '學生'}</span>`
+            ? `您好，${escapeHtml(user.full_name)} <span class="badge">${escapeHtml(roleLabel)}</span>`
             : '';
         document.getElementById('btnLogin').classList.toggle('hidden', !!user);
         document.getElementById('btnLogout').classList.toggle('hidden', !user);

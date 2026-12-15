@@ -9,7 +9,7 @@
     header.classList.add('module-app-header');
 
     const heading = header.querySelector('h1');
-    if (heading) heading.innerHTML = '<i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統';
+    if (heading) heading.innerHTML = '<img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo">';
 
     const navigation = document.createElement('div');
     navigation.className = 'module-navigation';
@@ -229,7 +229,8 @@
     window.toggleModuleMenu = toggleModuleMenu;
     window.closeModuleMenu = closeModuleMenu;
 
-    let adminNotifications = [];
+    let moduleNotifications = [];
+    let teacherUnreadCount = 0;
     let notificationRefreshTimer = null;
 
     function getCurrentUser() {
@@ -264,26 +265,53 @@
         }
     }
 
-    function renderAdminNotifications() {
+    function renderModuleNotifications() {
+        const user = getCurrentUser();
+        const isTeacher = user?.role === 'teacher';
+        notificationTitle.textContent = isTeacher ? '排課通知' : '申請通知（帳號與排課）';
+        notificationBell.setAttribute('aria-label', notificationTitle.textContent);
+        notificationPanel.setAttribute('aria-label', isTeacher ? '排課通知清單' : '申請通知清單');
+
         const readIds = getReadNotificationIds();
-        const unread = adminNotifications.filter(
-            item => !readIds.has(`${item.type}:${item.id}`)
-        );
+        const unreadCount = isTeacher
+            ? Number(teacherUnreadCount) || 0
+            : moduleNotifications.filter(item => !readIds.has(`${item.type}:${item.id}`)).length;
+
         const count = document.getElementById('moduleAdminNotificationCount');
-        count.textContent = unread.length > 99 ? '99+' : String(unread.length);
-        count.hidden = unread.length === 0;
-        markReadButton.hidden = unread.length === 0;
+        count.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        count.hidden = unreadCount === 0;
+        markReadButton.hidden = unreadCount === 0;
 
         notificationList.replaceChildren();
-        if (adminNotifications.length === 0) {
+        if (moduleNotifications.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'module-notification-empty';
-            empty.textContent = '目前沒有待審核的帳號或排課申請。';
+            empty.textContent = isTeacher ? '目前沒有排課通知。' : '目前沒有待審核的帳號或排課申請。';
             notificationList.appendChild(empty);
             return;
         }
 
-        adminNotifications.forEach(notification => {
+        if (isTeacher) {
+            moduleNotifications.forEach(notification => {
+                const item = document.createElement('article');
+                item.className = `module-notification-item${notification.read_at ? '' : ' unread'}`;
+                const title = document.createElement('strong');
+                title.textContent = '排課已確認';
+                const message = document.createElement('p');
+                message.textContent = `「${notification.course_name}」已由管理員確認並完成指派。`;
+                const time = document.createElement('time');
+                const createdAt = new Date(notification.created_at);
+                if (!Number.isNaN(createdAt.getTime())) {
+                    time.dateTime = createdAt.toISOString();
+                    time.textContent = createdAt.toLocaleString('zh-TW');
+                }
+                item.append(title, message, time);
+                notificationList.appendChild(item);
+            });
+            return;
+        }
+
+        moduleNotifications.forEach(notification => {
             const key = `${notification.type}:${notification.id}`;
             const item = document.createElement('article');
             item.className = `module-notification-item${readIds.has(key) ? '' : ' unread'}`;
@@ -311,7 +339,8 @@
         // 排課頁（/）有自己的通知鈴鐺，這裡的鈴鐺沒有放進頁面，就不用重複抓資料（否則會找不到元素而報錯）
         if (!notificationWrapper.isConnected) return;
         const user = getCurrentUser();
-        if (user?.role !== 'admin') {
+        const role = user?.role;
+        if (role !== 'admin' && role !== 'teacher') {
             notificationWrapper.style.display = 'none';
             return;
         }
@@ -319,18 +348,25 @@
         const token = localStorage.getItem('se_token');
         if (!token) return;
 
+        const endpoint = role === 'teacher'
+            ? '/api/schedules/notifications'
+            : '/api/schedules/admin/application-notifications';
+
         try {
-            const response = await fetch('/api/schedules/admin/application-notifications', {
+            const response = await fetch(endpoint, {
                 headers: { Authorization: `Bearer ${token}` },
                 cache: 'no-store'
             });
             if (!response.ok) return;
             const result = await response.json();
-            adminNotifications = result.notifications || [];
-            renderAdminNotifications();
-            window.ReviewToast?.notify(adminNotifications);   // 有新的待審核就跳出通知
+            moduleNotifications = result.notifications || [];
+            teacherUnreadCount = result.unread_count || 0;
+            renderModuleNotifications();
+            if (role === 'admin') {
+                window.ReviewToast?.notify(moduleNotifications);   // 有新的待審核就跳出通知
+            }
         } catch (error) {
-            console.error('讀取管理員申請通知失敗：', error);
+            console.error('讀取通知失敗：', error);
         }
     }
 
@@ -347,12 +383,27 @@
         }
     });
 
-    markReadButton.addEventListener('click', () => {
+    markReadButton.addEventListener('click', async () => {
+        const user = getCurrentUser();
+        if (user?.role === 'teacher') {
+            const token = localStorage.getItem('se_token');
+            if (!token) return;
+            try {
+                const response = await fetch('/api/schedules/notifications/read', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (response.ok) await refreshAdminNotifications();
+            } catch (error) {
+                console.error('更新排課通知狀態失敗：', error);
+            }
+            return;
+        }
         localStorage.setItem(
             'se_admin_schedule_read_notifications',
-            JSON.stringify(adminNotifications.map(item => `${item.type}:${item.id}`))
+            JSON.stringify(moduleNotifications.map(item => `${item.type}:${item.id}`))
         );
-        renderAdminNotifications();
+        renderModuleNotifications();
     });
 
     window.refreshModuleAdminNotifications = refreshAdminNotifications;

@@ -48,7 +48,25 @@ header {
     z-index: 900;
     animation: theme-slide-down 0.45s var(--theme-ease) both;
 }
-header h1 { color: var(--theme-ink); letter-spacing: 0.02em; }
+header h1 {
+    color: var(--theme-ink);
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+.header-brand-logo {
+    display: block;
+    height: 56px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+@media (max-width: 600px) {
+    .header-brand-logo {
+        height: 40px;
+    }
+}
 
 /* 通知鈴鐺：排課頁自己的鈴鐺（.notification-bell）和其他頁共用選單的鈴鐺（.module-notification-bell）
    原本大小、圓角、邊框都不一樣，這裡統一成 40×40 的方形按鈕。

@@ -350,6 +350,23 @@
             gap: 8px;
             margin-top: 14px;
         }
+        /* 週課表切換工具列 */
+        .calendar-toolbar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .calendar-navigation {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .calendar-navigation button {
+            padding: 7px 10px;
+            font-size: 0.85rem;
+        }
         /* 快速跳到之後的週次 */
         .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 14px; }
         .week-jump-label { font-size: 0.85rem; font-weight: bold; color: var(--text-soft); margin-right: 2px; }
@@ -373,11 +390,11 @@
 <body>
 
 <header>
-    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
+    <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
     <div class="user-bar hidden" id="userBar">
         <span id="userDisplay"></span>
         <span id="roleBadge" class="badge"></span>
-        <button class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;" onclick="logout()">登出</button>
+        <button type="button" class="btn-secondary" onclick="logout()">登出</button>
     </div>
 </header>
 
@@ -544,18 +561,15 @@
                     <span><i class="legend-dot" style="background:#FB8C00;"></i>待審核預約</span>
                 </div>
             </h2>
-            <div class="row-2" style="margin-bottom:12px;">
-                <div class="form-group" style="margin:0;">
-                    <label for="calRoomSelect">檢視教室</label>
-                    <select id="calRoomSelect" onchange="syncRoomAndLoadWeek(this.value)"></select>
-                </div>
-                <div class="form-group" style="margin:0;">
-                    <label>快速切換週次</label>
-                    <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(-7)"><i class="ic ic-chevron-left" aria-hidden="true"></i>上一週</button>
-                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="goTodayWeek()">本週</button>
-                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週<i class="ic ic-chevron-right ic-after" aria-hidden="true"></i></button>
-                    </div>
+            <div class="form-group" style="margin-bottom:12px;">
+                <label for="calRoomSelect">檢視教室</label>
+                <select id="calRoomSelect" onchange="syncRoomAndLoadWeek(this.value)"></select>
+            </div>
+            <div class="calendar-toolbar">
+                <div class="calendar-navigation" aria-label="週課表日期切換">
+                    <button type="button" class="btn-secondary" onclick="shiftWeek(-7)" aria-label="上一週">上一週</button>
+                    <button type="button" class="btn-secondary" onclick="goTodayWeek()">本週</button>
+                    <button type="button" class="btn-secondary" onclick="shiftWeek(7)" aria-label="下一週">下一週</button>
                 </div>
             </div>
             <!-- 快速跳到幾個月後，或直接選一個日期 -->
@@ -778,7 +792,7 @@
 
         if (isLoggedIn) {
             const isAdmin = user.role === 'admin';
-            const roleMap = { admin: '管理員', teacher: '授課老師', student: '學生' };
+            const roleMap = { admin: '系統管理員', teacher: '授課老師', student: '學生' };
             document.getElementById('userDisplay').textContent = `您好，${user.full_name}`;
             document.getElementById('roleBadge').textContent = roleMap[user.role] || user.role;
 
@@ -840,6 +854,12 @@
             ).join('');
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
+
+            const requestedRoomId = new URLSearchParams(window.location.search).get('room');
+            if (requestedRoomId && rooms.some(r => String(r.room_id) === String(requestedRoomId))) {
+                document.getElementById('bRoomId').value = String(requestedRoomId);
+                document.getElementById('calRoomSelect').value = String(requestedRoomId);
+            }
 
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
@@ -929,6 +949,15 @@
             const d = new Date(currentWeekMonday);
             d.setDate(d.getDate() + (c.day_of_week - 1));
             const dateStr = formatDate(d);
+            if (c.start_date && dateStr < c.start_date) return;
+            if (c.end_date && dateStr > c.end_date) return;
+            if (c.week_parity === 'odd' || c.week_parity === 'even') {
+                const [sy, sm, sd] = (c.start_date || '2026-09-07').split('-').map(Number);
+                const startD = new Date(sy, sm - 1, sd);
+                const weekNum = Math.floor((d - startD) / (7 * 24 * 60 * 60 * 1000)) + 1;
+                if (c.week_parity === 'odd' && weekNum % 2 !== 1) return;
+                if (c.week_parity === 'even' && weekNum % 2 !== 0) return;
+            }
             const isOwnCourse = user?.role === 'teacher' && Number(c.teacher_id) === Number(user.user_id);
             events.push({
                 title: `[固定課] ${c.course_name} (${c.teacher_name})`,

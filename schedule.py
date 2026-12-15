@@ -169,6 +169,9 @@ def ensure_teacher_time_available(
     day_of_week: int,
     start_time: str,
     end_time: str,
+    start_date: str = "2026-09-07",
+    end_date: str = "2026-12-25",
+    week_parity: str = "all",
     exclude_course_id: Optional[int] = None
 ):
     if teacher_id is None:
@@ -182,8 +185,11 @@ def ensure_teacher_time_available(
           AND day_of_week = %s
           AND start_time < CAST(%s AS TIME)
           AND end_time > CAST(%s AS TIME)
+          AND COALESCE(start_date, '2026-09-07') <= CAST(%s AS DATE)
+          AND COALESCE(end_date, '2026-12-25') >= CAST(%s AS DATE)
+          AND (%s = 'all' OR COALESCE(week_parity, 'all') = 'all' OR COALESCE(week_parity, 'all') = %s)
     """
-    values = [teacher_id, day_of_week, end_time, start_time]
+    values = [teacher_id, day_of_week, end_time, start_time, end_date, start_date, week_parity, week_parity]
     if exclude_course_id is not None:
         query += " AND course_id <> %s"
         values.append(exclude_course_id)
@@ -210,6 +216,9 @@ def ensure_assigned_schedule_available(
     day_of_week: int,
     start_time: str,
     end_time: str,
+    start_date: str = "2026-09-07",
+    end_date: str = "2026-12-25",
+    week_parity: str = "all",
     exclude_course_id: Optional[int] = None
 ):
     normalized_teacher_name = (teacher_name or "").strip()
@@ -243,9 +252,12 @@ def ensure_assigned_schedule_available(
               AND c.day_of_week = %s
               AND c.start_time < CAST(%s AS TIME)
               AND c.end_time > CAST(%s AS TIME)
+              AND COALESCE(c.start_date, '2026-09-07') <= CAST(%s AS DATE)
+              AND COALESCE(c.end_date, '2026-12-25') >= CAST(%s AS DATE)
+              AND (%s = 'all' OR COALESCE(c.week_parity, 'all') = 'all' OR COALESCE(c.week_parity, 'all') = %s)
               AND ({' OR '.join(teacher_conditions)})
         """
-        query_values = [day_of_week, end_time, start_time, *teacher_values]
+        query_values = [day_of_week, end_time, start_time, end_date, start_date, week_parity, week_parity, *teacher_values]
         if exclude_course_id is not None:
             teacher_query += " AND c.course_id <> %s"
             query_values.append(exclude_course_id)
@@ -270,8 +282,11 @@ def ensure_assigned_schedule_available(
               AND c.day_of_week = %s
               AND c.start_time < CAST(%s AS TIME)
               AND c.end_time > CAST(%s AS TIME)
+              AND COALESCE(c.start_date, '2026-09-07') <= CAST(%s AS DATE)
+              AND COALESCE(c.end_date, '2026-12-25') >= CAST(%s AS DATE)
+              AND (%s = 'all' OR COALESCE(c.week_parity, 'all') = 'all' OR COALESCE(c.week_parity, 'all') = %s)
         """
-        room_values = [room_id, day_of_week, end_time, start_time]
+        room_values = [room_id, day_of_week, end_time, start_time, end_date, start_date, week_parity, week_parity]
         if exclude_course_id is not None:
             room_query += " AND c.course_id <> %s"
             room_values.append(exclude_course_id)
@@ -316,11 +331,43 @@ def _run_schema_check_once(cur, key: str, statements: list[str]):
     _schema_checked.add(key)
 
 
+SEMESTER_OPTIONS = {
+    "115-1": {"start_date": "2026-09-07", "end_date": "2026-12-25"},
+    "115-2": {"start_date": "2027-02-22", "end_date": "2027-06-11"},
+}
+VALID_WEEK_PARITIES = {"all", "odd", "even"}
+
+
+def resolve_semester_and_parity(semester_code: Optional[str], week_parity: Optional[str]):
+    code = (semester_code or "115-1").strip()
+    if code not in SEMESTER_OPTIONS:
+        raise HTTPException(status_code=400, detail="學期僅支援 115-1 或 115-2")
+    parity = (week_parity or "all").strip()
+    if parity not in VALID_WEEK_PARITIES:
+        raise HTTPException(status_code=400, detail="上課週次僅支援每週、單數週或雙數週")
+    bounds = SEMESTER_OPTIONS[code]
+    return code, bounds["start_date"], bounds["end_date"], parity
+
+
 def ensure_course_teacher_name_column(cur):
     _run_schema_check_once(cur, "courses.teacher_name", [
         "ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100)",
         "ALTER TABLE courses ALTER COLUMN teacher_id DROP NOT NULL",
+        "ALTER TABLE courses ADD COLUMN IF NOT EXISTS semester_code VARCHAR(16) DEFAULT '115-1'",
+        "ALTER TABLE courses ADD COLUMN IF NOT EXISTS start_date DATE DEFAULT '2026-09-07'",
+        "ALTER TABLE courses ADD COLUMN IF NOT EXISTS end_date DATE DEFAULT '2026-12-25'",
+        "ALTER TABLE courses ADD COLUMN IF NOT EXISTS week_parity VARCHAR(10) DEFAULT 'all'",
     ])
+    cur.execute(
+        """
+        UPDATE courses
+        SET semester_code = COALESCE(semester_code, '115-1'),
+            start_date = COALESCE(start_date, '2026-09-07'),
+            end_date = COALESCE(end_date, '2026-12-25'),
+            week_parity = COALESCE(week_parity, 'all')
+        WHERE semester_code IS NULL OR start_date IS NULL OR end_date IS NULL OR week_parity IS NULL
+        """
+    )
     cur.execute(
         """
         UPDATE courses c
@@ -366,6 +413,8 @@ class CourseCreate(BaseModel):
     day_of_week: int
     start_time: str
     end_time: str
+    semester_code: Optional[str] = "115-1"
+    week_parity: Optional[str] = "all"
     schedule_status: str = "assigned"
 
 class CourseUpdate(BaseModel):
@@ -376,6 +425,8 @@ class CourseUpdate(BaseModel):
     day_of_week: Optional[int] = None
     start_time: Optional[str] = None
     end_time: Optional[str] = None
+    semester_code: Optional[str] = None
+    week_parity: Optional[str] = None
     schedule_status: Optional[str] = None
 
 class CourseEquipmentRequestCreate(BaseModel):
@@ -534,6 +585,10 @@ def get_all_courses(current_user: dict = Depends(get_current_schedule_viewer)):
                         day_of_week,
                         TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
                         TO_CHAR(end_time, 'HH24:MI:SS') AS end_time,
+                        COALESCE(semester_code, '115-1') AS semester_code,
+                        TO_CHAR(COALESCE(start_date, '2026-09-07'), 'YYYY-MM-DD') AS start_date,
+                        TO_CHAR(COALESCE(end_date, '2026-12-25'), 'YYYY-MM-DD') AS end_date,
+                        COALESCE(week_parity, 'all') AS week_parity,
                         schedule_status
                     FROM courses
                 """
@@ -795,6 +850,10 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
         raise HTTPException(status_code=400, detail="管理員新增課程狀態不正確")
 
     schedule_status = "draft" if current_user["role"] == "teacher" else data.schedule_status
+    semester_code, start_date, end_date, week_parity = resolve_semester_and_parity(
+        data.semester_code,
+        data.week_parity
+    )
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
@@ -814,7 +873,10 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
                     data.room_id,
                     data.day_of_week,
                     data.start_time,
-                    data.end_time
+                    data.end_time,
+                    start_date=start_date,
+                    end_date=end_date,
+                    week_parity=week_parity
                 )
             else:
                 ensure_teacher_time_available(
@@ -822,15 +884,18 @@ def create_course(data: CourseCreate, current_user: dict = Depends(get_current_s
                     teacher_id,
                     data.day_of_week,
                     data.start_time,
-                    data.end_time
+                    data.end_time,
+                    start_date=start_date,
+                    end_date=end_date,
+                    week_parity=week_parity
                 )
             cur.execute(
                 """
-                INSERT INTO courses (course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, schedule_status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO courses (course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, semester_code, start_date, end_date, week_parity, schedule_status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING course_id
                 """,
-                (data.course_name, teacher_id, teacher_name, data.room_id, data.day_of_week, data.start_time, data.end_time, schedule_status)
+                (data.course_name, teacher_id, teacher_name, data.room_id, data.day_of_week, data.start_time, data.end_time, semester_code, start_date, end_date, week_parity, schedule_status)
             )
             new_id = cur.fetchone()["course_id"]
             if current_user["role"] == "admin" and schedule_status == "assigned" and teacher_id is not None:
@@ -906,7 +971,12 @@ def update_course(
             ensure_course_teacher_name_column(cur)
             cur.execute(
                 """
-                SELECT course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time, schedule_status
+                SELECT course_name, teacher_id, teacher_name, room_id, day_of_week, start_time, end_time,
+                       COALESCE(semester_code, '115-1') AS semester_code,
+                       COALESCE(start_date, '2026-09-07') AS start_date,
+                       COALESCE(end_date, '2026-12-25') AS end_date,
+                       COALESCE(week_parity, 'all') AS week_parity,
+                       schedule_status
                 FROM courses
                 WHERE course_id = %s
                 FOR UPDATE
@@ -950,6 +1020,17 @@ def update_course(
             if not isinstance(start_time, str) or not isinstance(end_time, str) or start_time >= end_time:
                 raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
 
+            semester_code, start_date, end_date, week_parity = resolve_semester_and_parity(
+                fields.get("semester_code", course["semester_code"]),
+                fields.get("week_parity", course["week_parity"])
+            )
+            if "semester_code" in fields:
+                fields["semester_code"] = semester_code
+                fields["start_date"] = start_date
+                fields["end_date"] = end_date
+            if "week_parity" in fields:
+                fields["week_parity"] = week_parity
+
             schedule_changed = (
                 teacher_id != course["teacher_id"]
                 or (teacher_name or "").strip() != (course["teacher_name"] or "").strip()
@@ -957,6 +1038,8 @@ def update_course(
                 or day_of_week != course["day_of_week"]
                 or start_time != str(course["start_time"])
                 or end_time != str(course["end_time"])
+                or semester_code != course["semester_code"]
+                or week_parity != course["week_parity"]
                 or "schedule_status" in fields
             )
             if schedule_changed:
@@ -969,6 +1052,9 @@ def update_course(
                         day_of_week,
                         start_time,
                         end_time,
+                        start_date=start_date,
+                        end_date=end_date,
+                        week_parity=week_parity,
                         exclude_course_id=course_id
                     )
                 else:
@@ -978,6 +1064,9 @@ def update_course(
                         day_of_week,
                         start_time,
                         end_time,
+                        start_date=start_date,
+                        end_date=end_date,
+                        week_parity=week_parity,
                         exclude_course_id=course_id
                     )
 

@@ -65,6 +65,10 @@ CREATE TABLE courses (
     day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- 週一到週日（1~7）
     start_time TIME NOT NULL,                      -- 上課開始時間 (如 '09:10:00')
     end_time TIME NOT NULL,                        -- 上課結束時間 (如 '12:00:00')
+    semester_code VARCHAR(16) NOT NULL DEFAULT '115-1', -- 學期代碼 ('115-1', '115-2')
+    start_date DATE NOT NULL DEFAULT '2026-09-07', -- 學期開始日期
+    end_date DATE NOT NULL DEFAULT '2026-12-25',   -- 學期結束日期（16 週）
+    week_parity VARCHAR(10) NOT NULL DEFAULT 'all' CHECK (week_parity IN ('all', 'odd', 'even')), -- 上課週次（每週／單數週／雙數週）
     CHECK (end_time > start_time),
     schedule_status VARCHAR(20) NOT NULL DEFAULT 'requested', -- 'draft'(教師預覽), 'requested'(教師已申請), 'assigned'(管理員已指派)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

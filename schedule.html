@@ -357,17 +357,71 @@
         .course-edit-dialog > p { color: #2877C8; font-size: 0.9rem; }
         .course-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         .course-edit-actions button { flex: 1 1 110px; padding: 10px 8px; white-space: nowrap; }
-        .notice-dialog { text-align: center; }
+        .notice-dialog { text-align: center; padding: 24px 26px; }
+        .notice-dialog h2 { margin-bottom: 10px; font-size: 1.18rem; }
         .notice-message {
             max-height: 60vh;
             overflow-y: auto;
             overflow-wrap: anywhere;
-            white-space: pre-wrap;
+            text-align: center;
+            line-height: 1.65;
+            margin: 0;
         }
-        .notice-actions { display: flex; justify-content: center; margin-top: 18px; }
+        .notice-summary {
+            margin: 0 0 14px;
+            color: #5D4D44;
+            font-size: 0.96rem;
+            line-height: 1.6;
+        }
+        .notice-detail-box {
+            text-align: left;
+            padding: 12px 16px;
+            border: 1px solid #E2D9C3;
+            border-radius: 12px;
+            background: #F5F1E8;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .notice-detail-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: #4A3B32;
+        }
+        .notice-detail-label {
+            flex-shrink: 0;
+            font-weight: 700;
+            color: #76675F;
+        }
+        .notice-detail-value {
+            text-align: right;
+            font-weight: 600;
+        }
+        .notice-detail-row.is-highlight .notice-detail-label,
+        .notice-detail-row.is-highlight .notice-detail-value {
+            color: #6B4F3B;
+        }
+        .notice-detail-line {
+            margin: 0;
+            font-size: 0.92rem;
+            line-height: 1.55;
+            color: #4A3B32;
+        }
+        .notice-actions { display: flex; justify-content: center; margin-top: 20px; }
         .course-delete-confirm-modal { z-index: 2100; }
         #noticeModal { z-index: 2200; }
-        .course-delete-confirm-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+        .course-delete-confirm-actions { display: flex; justify-content: center; gap: 12px; margin-top: 20px; }
+        .course-delete-confirm-actions button,
+        .notice-actions button {
+            min-width: 110px;
+            padding: 10px 20px;
+            font-size: 0.94rem;
+            border-radius: 10px;
+        }
         .admin-course-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
         @keyframes course-submit-pop {
             from { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -417,31 +471,22 @@
         .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: #7A6A5E; }
         .week-jump-date input { width: auto; padding: 5px 8px; border: 1px solid #E2D9C3; border-radius: 8px; font-family: inherit; }
         .calendar-toolbar {
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
+            display: flex;
             align-items: center;
-            gap: 12px;
             margin-bottom: 12px;
         }
 
         .calendar-navigation {
-            grid-column: 2;
-            justify-self: center;
+            width: 100%;
             display: flex;
-            gap: 6px;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
         }
 
         .calendar-navigation button {
             padding: 7px 10px;
             font-size: 0.85rem;
-        }
-
-        #calendarWeekTitle {
-            grid-column: 3;
-            justify-self: end;
-            margin: 0;
-            font-size: 1.05rem;
-            text-align: center;
         }
 
         @media (max-width: 600px) {
@@ -463,8 +508,6 @@
                 align-items: center;
                 flex-direction: column;
             }
-
-            #calendarWeekTitle { text-align: center; }
         }
 
         .fc-col-header-cell-cushion {
@@ -496,7 +539,7 @@
 <body>
 
 <header>
-    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
+    <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
     <div class="user-bar" id="headerUserBar" style="display:none;">
         <span id="currentUserDisplay"></span>
         <span id="currentRoleBadge" class="badge"></span>
@@ -668,6 +711,24 @@
                     <select id="roomId" required></select>
                 </div>
 
+                <div class="time-row">
+                    <div class="form-group">
+                        <label for="semesterCode">學期</label>
+                        <select id="semesterCode" required>
+                            <option value="115-1" selected>115-1（2026/09/07 - 2026/12/25）</option>
+                            <option value="115-2">115-2（2027/02/22 - 2027/06/11）</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="weekParity">上課週次</label>
+                        <select id="weekParity" required>
+                            <option value="all" selected>每週上課</option>
+                            <option value="odd">單數週（第 1、3、5… 週）</option>
+                            <option value="even">雙數週（第 2、4、6… 週）</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label>日期</label>
                     <select id="dayOfWeek" required>
@@ -801,7 +862,6 @@
                     <button type="button" class="btn-secondary" onclick="goToCurrentCalendarWeek()">本週</button>
                     <button type="button" class="btn-secondary" onclick="changeCalendarWeek(1)" aria-label="下一週">下一週</button>
                 </div>
-                <h3 id="calendarWeekTitle" aria-live="polite"></h3>
             </div>
             <div class="week-jump" role="group" aria-label="快速跳到之後的週次">
                 <span class="week-jump-label"><i class="ic ic-calendar" aria-hidden="true"></i>跳到</span>
@@ -926,6 +986,23 @@
                 <label for="adminCourseRoom">教室</label>
                 <select id="adminCourseRoom" required></select>
             </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="adminCourseSemester">學期</label>
+                    <select id="adminCourseSemester" required>
+                        <option value="115-1">115-1（2026/09/07 - 2026/12/25）</option>
+                        <option value="115-2">115-2（2027/02/22 - 2027/06/11）</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="adminCourseWeekParity">上課週次</label>
+                    <select id="adminCourseWeekParity" required>
+                        <option value="all">每週上課</option>
+                        <option value="odd">單數週（第 1、3、5… 週）</option>
+                        <option value="even">雙數週（第 2、4、6… 週）</option>
+                    </select>
+                </div>
+            </div>
             <div class="form-group">
                 <label for="adminCourseDay">日期</label>
                 <select id="adminCourseDay" required>
@@ -959,7 +1036,7 @@
 <div id="courseDeleteConfirmModal" class="course-submit-modal course-delete-confirm-modal" aria-hidden="true" onclick="closeCourseDeleteConfirmModal(event)">
     <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="courseDeleteConfirmTitle" aria-describedby="courseDeleteConfirmMessage" onclick="handleCourseDialogClick(event)">
         <h2 id="courseDeleteConfirmTitle">確認刪除課程</h2>
-        <p id="courseDeleteConfirmMessage" class="notice-message"></p>
+        <div id="courseDeleteConfirmMessage" class="notice-message"></div>
         <div class="course-delete-confirm-actions">
             <button type="button" class="btn-secondary" onclick="closeCourseDeleteConfirmModal()">取消</button>
             <button type="button" id="courseDeleteConfirmAcceptButton" class="btn-danger" onclick="acceptCenteredCourseDelete()">確認</button>
@@ -970,7 +1047,7 @@
 <div id="noticeModal" class="course-submit-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
     <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMessage" onclick="handleCourseDialogClick(event)">
         <h2 id="noticeTitle">提示</h2>
-        <p id="noticeMessage" class="notice-message" aria-live="assertive"></p>
+        <div id="noticeMessage" class="notice-message" aria-live="assertive"></div>
         <div class="notice-actions">
             <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
         </div>
@@ -987,17 +1064,66 @@
     let noticeReturnFocusElement = null;
     let centeredConfirmResolver = null;
 
+    function renderNoticeContent(container, rawMessage) {
+        const lines = String(rawMessage || '')
+            .split('\n')
+            .map(line => line.trim())
+            .filter(Boolean);
+        container.replaceChildren();
+        if (lines.length <= 1) {
+            const p = document.createElement('p');
+            p.className = 'notice-summary';
+            p.style.marginBottom = '0';
+            p.textContent = lines[0] || '';
+            container.appendChild(p);
+            return;
+        }
+
+        const summary = document.createElement('p');
+        summary.className = 'notice-summary';
+        summary.textContent = lines[0];
+        container.appendChild(summary);
+
+        const box = document.createElement('div');
+        box.className = 'notice-detail-box';
+        lines.slice(1).forEach(line => {
+            const colonIndex = line.indexOf('：');
+            if (colonIndex > 0 && colonIndex < line.length - 1) {
+                const labelText = line.slice(0, colonIndex).trim();
+                const valueText = line.slice(colonIndex + 1).trim();
+                const row = document.createElement('div');
+                row.className = `notice-detail-row${labelText.includes('新時段') ? ' is-highlight' : ''}`;
+                const label = document.createElement('span');
+                label.className = 'notice-detail-label';
+                label.textContent = labelText;
+                const value = document.createElement('span');
+                value.className = 'notice-detail-value';
+                value.textContent = valueText;
+                row.append(label, value);
+                box.appendChild(row);
+            } else {
+                const p = document.createElement('p');
+                p.className = 'notice-detail-line';
+                p.textContent = line;
+                box.appendChild(p);
+            }
+        });
+        container.appendChild(box);
+    }
+
     function showCenteredConfirm(message, title = '請確認') {
         return new Promise(resolve => {
             centeredConfirmResolver = resolve;
             document.getElementById('courseDeleteConfirmTitle').textContent = title;
-            document.getElementById('courseDeleteConfirmMessage').textContent = String(message);
-            document.getElementById('courseDeleteConfirmAcceptButton').textContent =
-                title.includes('刪除') ? '確認刪除' : '確認';
+            renderNoticeContent(document.getElementById('courseDeleteConfirmMessage'), message);
+            const acceptBtn = document.getElementById('courseDeleteConfirmAcceptButton');
+            const isDelete = title.includes('刪除');
+            acceptBtn.textContent = isDelete ? '確認刪除' : '確認';
+            acceptBtn.className = isDelete ? 'btn-danger' : 'btn-approve';
             const modal = document.getElementById('courseDeleteConfirmModal');
             modal.classList.add('is-open');
             modal.setAttribute('aria-hidden', 'false');
-            modal.querySelector('.btn-danger').focus();
+            acceptBtn.focus();
         });
     }
 
@@ -1034,7 +1160,7 @@
 
         const nextNotice = noticeQueue.shift();
         document.getElementById('noticeTitle').textContent = nextNotice.title;
-        document.getElementById('noticeMessage').textContent = nextNotice.message;
+        renderNoticeContent(document.getElementById('noticeMessage'), nextNotice.message);
         const modal = document.getElementById('noticeModal');
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
@@ -2216,6 +2342,16 @@
         }).join('');
     }
 
+    function coursesScheduleOverlap(a, b) {
+        const semA = a?.semester_code || '115-1';
+        const semB = b?.semester_code || '115-1';
+        if (semA !== semB) return false;
+        const parityA = a?.week_parity || 'all';
+        const parityB = b?.week_parity || 'all';
+        if (parityA !== 'all' && parityB !== 'all' && parityA !== parityB) return false;
+        return true;
+    }
+
     function getRoomConflictCourseIds(courses) {
         const groups = new Map();
         const conflictCourseIds = new Set();
@@ -2232,6 +2368,7 @@
             group.sort((a, b) => a.start_time.localeCompare(b.start_time));
             for (let i = 0; i < group.length; i++) {
                 for (let j = i + 1; j < group.length && group[j].start_time < group[i].end_time; j++) {
+                    if (!coursesScheduleOverlap(group[i], group[j])) continue;
                     conflictCourseIds.add(group[i].course_id);
                     conflictCourseIds.add(group[j].course_id);
                 }
@@ -2252,6 +2389,8 @@
         const targetDay = Number(candidate.day_of_week);
         const targetStart = candidate.start_time;
         const targetEnd = candidate.end_time;
+        const targetSemester = candidate.semester_code || '115-1';
+        const targetParity = candidate.week_parity || 'all';
         const targetTeacherId = candidate.teacher_id != null ? Number(candidate.teacher_id) : null;
         const targetTeacherName = getCourseTeacherNameForMatch(candidate);
         const targetRoomId = candidate.room_id != null ? Number(candidate.room_id) : null;
@@ -2263,6 +2402,9 @@
             if (existing.schedule_status !== 'assigned') continue;
             if (excludeCourseId !== null && Number(existing.course_id) === Number(excludeCourseId)) continue;
             if (Number(existing.day_of_week) !== targetDay) continue;
+            if ((existing.semester_code || '115-1') !== targetSemester) continue;
+            const existingParity = existing.week_parity || 'all';
+            if (targetParity !== 'all' && existingParity !== 'all' && targetParity !== existingParity) continue;
             if (!(existing.start_time < targetEnd && existing.end_time > targetStart)) continue;
 
             const existingTeacherId = existing.teacher_id != null ? Number(existing.teacher_id) : null;
@@ -2329,6 +2471,7 @@
                 for (let j = i + 1; j < group.length && group[j].start_time < group[i].end_time; j++) {
                     const first = group[i];
                     const second = group[j];
+                    if (!coursesScheduleOverlap(first, second)) continue;
                     const pairKey = [first.course_id, second.course_id].sort((a, b) => a - b).join(':');
                     if (!conflictMap.has(pairKey)) {
                         conflictMap.set(pairKey, { a: first, b: second, reasons: [] });
@@ -2466,17 +2609,42 @@
         calendarInstance.gotoDate(new Date(y, m - 1, d));
     }
 
-    function updateCalendarWeekTitle(dateInfo) {
-        const start = dateInfo.start;
-        const lastDay = new Date(dateInfo.end);
-        lastDay.setDate(lastDay.getDate() - 1);
-        const formatDate = date => new Intl.DateTimeFormat('zh-TW', {
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric'
-        }).format(date);
-        document.getElementById('calendarWeekTitle').textContent =
-            `${formatDate(start)}－${formatDate(lastDay)}`;
+    function addDaysToIsoDate(isoDate, days) {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const date = new Date(y, m - 1, d + days);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function expandParityCourseEvents(course, baseEvent) {
+        const startStr = course.start_date || '2026-09-07';
+        const endStr = course.end_date || '2026-12-25';
+        const [sy, sm, sd] = startStr.split('-').map(Number);
+        const [ey, em, ed] = endStr.split('-').map(Number);
+        const startD = new Date(sy, sm - 1, sd);
+        const endD = new Date(ey, em - 1, ed);
+        const targetMod = course.week_parity === 'odd' ? 1 : 0;
+        const items = [];
+        for (let weekIdx = 0; ; weekIdx++) {
+            const d = new Date(sy, sm - 1, sd + weekIdx * 7 + (Number(course.day_of_week) - 1));
+            if (d > endD) break;
+            if (d < startD) continue;
+            const weekNum = Math.floor((d - startD) / (7 * 24 * 60 * 60 * 1000)) + 1;
+            if (weekNum % 2 !== targetMod) continue;
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            const dateStr = `${y}-${m}-${day}`;
+            items.push({
+                ...baseEvent,
+                id: `${course.course_id}-${dateStr}`,
+                start: `${dateStr}T${course.start_time}`,
+                end: `${dateStr}T${course.end_time}`
+            });
+        }
+        return items;
     }
 
     function renderCalendar(courses, user) {
@@ -2486,7 +2654,7 @@
         const teacherById = new Map(dbTeachers.map(teacher => [teacher.user_id, teacher]));
         const roomConflictCourseIds = getRoomConflictCourseIds(dbCourses);
 
-        const events = courses.map(c => {
+        const events = courses.flatMap(c => {
             const room = roomById.get(c.room_id);
             const teacher = teacherById.get(c.teacher_id);
             const teacherName = c.teacher_name || teacher?.full_name || '';
@@ -2501,15 +2669,13 @@
                 requested: '#FB8C00',
                 assigned: '#735D4C'
             }[c.schedule_status] || '#9E9E9E';
-            const title = user.role === 'student'
-                ? `[${room?.room_code || '未定'}] ${c.course_name} (${teacherName})`
-                : `[${statusLabel}] [${room?.room_code || '未定'}] ${c.course_name} (${teacherName})`;
-            return {
-                id: String(c.course_id),
-                title,
-                daysOfWeek: [c.day_of_week % 7],
-                startTime: c.start_time,
-                endTime: c.end_time,
+            const parityTag = c.week_parity === 'odd' ? '（單數週）' : (c.week_parity === 'even' ? '（雙數週）' : '');
+            const baseTitle = user.role === 'student'
+                ? `[${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`
+                : `[${statusLabel}] [${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`;
+            const baseEvent = {
+                title: baseTitle,
+                extendedProps: { courseId: c.course_id },
                 backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
                 borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
                 classNames: c.schedule_status === 'assigned'
@@ -2520,6 +2686,18 @@
                 editable: isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'),
                 durationEditable: c.schedule_status !== 'assigned'
             };
+            if (c.week_parity === 'odd' || c.week_parity === 'even') {
+                return expandParityCourseEvents(c, baseEvent);
+            }
+            return [{
+                ...baseEvent,
+                id: String(c.course_id),
+                daysOfWeek: [c.day_of_week % 7],
+                startRecur: c.start_date || '2026-09-07',
+                endRecur: addDaysToIsoDate(c.end_date || '2026-12-25', 1),
+                startTime: c.start_time,
+                endTime: c.end_time
+            }];
         });
         if (!isAdmin) {
             events.push(...dbTemporaryRoomBookings.map(booking => {
@@ -2583,7 +2761,6 @@
                     info.el.title = '點擊申請課程借用物品';
                 }
             },
-            datesSet: updateCalendarWeekTitle,
             eventClick: handleCalendarEventClick,
             eventDrop: info => handleCalendarDragOrResize(info, true),
             eventResize: info => handleCalendarDragOrResize(info, false)
@@ -2593,7 +2770,7 @@
     }
 
     function handleCalendarEventClick(info) {
-        const courseId = Number(info.event.id);
+        const courseId = Number(info.event.extendedProps?.courseId ?? info.event.id);
         const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
         if (!course || !user) return;
@@ -2654,7 +2831,7 @@
     }
 
     async function handleCalendarDragOrResize(info, preservePeriodCount) {
-        const courseId = Number(info.event.id);
+        const courseId = Number(info.event.extendedProps?.courseId ?? info.event.id);
         const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
         if (!course || (course.schedule_status === 'assigned' && user?.role !== 'admin') ||
@@ -3139,6 +3316,8 @@
         }
         roomSelect.value = roomValue;
 
+        document.getElementById('adminCourseSemester').value = course.semester_code || '115-1';
+        document.getElementById('adminCourseWeekParity').value = course.week_parity || 'all';
         document.getElementById('adminCourseDay').value = String(course.day_of_week);
         const startSelect = document.getElementById('adminCourseStartTime');
         const endSelect = document.getElementById('adminCourseEndTime');
@@ -3238,6 +3417,8 @@
                 teacher => teacher.full_name === document.getElementById('adminCourseTeacher').value
             )?.user_id || null,
             room_id: Number(document.getElementById('adminCourseRoom').value),
+            semester_code: document.getElementById('adminCourseSemester').value,
+            week_parity: document.getElementById('adminCourseWeekParity').value,
             day_of_week: Number(document.getElementById('adminCourseDay').value),
             start_time: `${document.getElementById('adminCourseStartTime').value}:00`,
             end_time: `${document.getElementById('adminCourseEndTime').value}:00`
@@ -3455,6 +3636,8 @@
                 ? (dbTeachers.find(teacher => teacher.full_name === document.getElementById('teacherId').value)?.user_id || null)
                 : user.user_id,
             room_id: Number(document.getElementById('roomId').value),
+            semester_code: document.getElementById('semesterCode').value,
+            week_parity: document.getElementById('weekParity').value,
             day_of_week: Number(document.getElementById('dayOfWeek').value),
             start_time: document.getElementById('startTime').value + ':00',
             end_time: document.getElementById('endTime').value + ':00'
@@ -3511,6 +3694,8 @@
         document.getElementById('editCourseId').value = course.course_id;
         document.getElementById('courseName').value = course.course_name;
         setCourseRoom(course.room_id);
+        document.getElementById('semesterCode').value = course.semester_code || '115-1';
+        document.getElementById('weekParity').value = course.week_parity || 'all';
         document.getElementById('dayOfWeek').value = course.day_of_week;
         setCourseTime(startTimeSelect, course.start_time.slice(0, 5));
         setCourseTime(endTimeSelect, course.end_time.slice(0, 5));
@@ -3568,6 +3753,8 @@
         removeExistingRoomOptions();
         document.getElementById('courseForm').reset();
         document.getElementById('editCourseId').value = '';
+        document.getElementById('semesterCode').value = '115-1';
+        document.getElementById('weekParity').value = 'all';
         document.getElementById('dayOfWeek').value = '3';
         startTimeSelect.value = '09:10';
         endTimeSelect.value = '12:00';
