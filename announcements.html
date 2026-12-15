@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公告管理 - 國立暨南國際大學 管理學院</title>
+    <style>
+        :root {
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
+            --card-bg: #FFFDF9;
+            --border-soft: #E2D9C3;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            padding: 0;
+            color: var(--text-dark);
+            background: var(--bg-cream);
+        }
+        header {
+            background: var(--accent-pink);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        .user-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .badge {
+            background: #FFF;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--accent-pink-dark);
+        }
+        button {
+            background: var(--accent-pink-dark);
+            color: #FFF;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.92rem;
+            font-family: inherit;
+        }
+        button.btn-secondary {
+            background: #EAE4D3;
+            color: var(--text-dark);
+        }
+        button.btn-danger {
+            background: #E53935;
+            color: #FFF;
+            padding: 6px 12px;
+            font-size: 0.82rem;
+        }
+        .container {
+            max-width: 1120px;
+            margin: 24px auto;
+            padding: 0 20px 36px;
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+        .container.is-readonly {
+            grid-template-columns: 1fr;
+            max-width: 860px;
+        }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; padding: 0 16px 28px; }
+        }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            padding: 22px;
+        }
+        .card h2 {
+            margin: 0 0 16px;
+            font-size: 1.15rem;
+            border-bottom: 2px solid var(--accent-pink);
+            padding-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #DDD3C0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            color: var(--text-dark);
+            background: #FFF;
+        }
+        .form-group textarea {
+            min-height: 110px;
+            resize: vertical;
+        }
+        .filter-tabs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .filter-tab {
+            padding: 4px 12px;
+            border-radius: 99px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            background: #EDE6D3;
+            color: #5D4D44;
+            border: 1px solid transparent;
+        }
+        .filter-tab.active {
+            background: var(--accent-pink-dark);
+            color: #FFF;
+        }
+        .announcement-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .announcement-item {
+            padding: 16px 18px;
+            border: 1px solid var(--border-soft);
+            border-radius: 14px;
+            background: #FFF;
+        }
+        .announcement-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 6px;
+        }
+        .announcement-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .announcement-title-wrap strong {
+            font-size: 1.02rem;
+            color: var(--text-dark);
+        }
+        .target-badge {
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 99px;
+            border: 1px solid currentColor;
+        }
+        .target-badge.all { color: #735D4C; background: rgba(115, 93, 76, 0.08); }
+        .target-badge.teacher { color: #2F80ED; background: rgba(47, 128, 237, 0.08); }
+        .target-badge.student { color: #2E8B57; background: rgba(46, 139, 87, 0.08); }
+        .announcement-meta {
+            font-size: 0.82rem;
+            color: #7A6A5E;
+            margin-bottom: 6px;
+        }
+        .announcement-content {
+            margin: 8px 0 0;
+            font-size: 0.93rem;
+            line-height: 1.6;
+            color: #4A3B32;
+            white-space: pre-wrap;
+        }
+        .empty-state {
+            text-align: center;
+            color: #7A6A5E;
+            padding: 28px 12px;
+            font-size: 0.94rem;
+        }
+
+        /* 統一置中提示視窗 */
+        .course-submit-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2200;
+            padding: 18px;
+            align-items: center;
+            justify-content: center;
+            background: rgba(74, 59, 50, 0.48);
+        }
+        .course-submit-modal.is-open { display: flex; }
+        .course-submit-dialog {
+            position: relative;
+            width: min(440px, 100%);
+            box-sizing: border-box;
+            padding: 24px 26px;
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            background: var(--card-bg);
+            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+            text-align: center;
+            animation: notice-pop 0.18s ease-out;
+        }
+        .notice-dialog h2 {
+            margin: 0 0 10px;
+            border: 0 !important;
+            padding: 0;
+            justify-content: center;
+            color: var(--text-dark);
+            font-size: 1.18rem;
+        }
+        .notice-message {
+            max-height: 60vh;
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+            text-align: center;
+            line-height: 1.65;
+            margin: 0;
+        }
+        .notice-summary {
+            margin: 0;
+            color: #5D4D44;
+            font-size: 0.96rem;
+            line-height: 1.6;
+        }
+        .notice-actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .notice-actions button {
+            min-width: 110px;
+            padding: 10px 20px;
+            font-size: 0.94rem;
+            border-radius: 10px;
+        }
+        @keyframes notice-pop {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+    </style>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
+    <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/module-navigation.js?v=20261215-ann1" defer></script>
+    <link rel="stylesheet" href="/static/theme.css?v=20261215-studenthome1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
+</head>
+<body>
+
+<header>
+    <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
+    <div class="user-bar" id="userBar">
+        <span id="userDisplay"></span>
+        <span id="roleBadge" class="badge"></span>
+        <button type="button" class="btn-secondary" onclick="logout()">登出</button>
+    </div>
+</header>
+
+<div class="container" id="announcementsContainer">
+    <div class="card" id="publishAnnouncementCard" style="display:none;">
+        <h2><span><i class="ic ic-plus-circle" aria-hidden="true"></i>發布公告</span></h2>
+        <form id="announcementForm" onsubmit="handlePublishAnnouncement(event)">
+            <div class="form-group">
+                <label for="annTarget">公告對象</label>
+                <select id="annTarget" required>
+                    <option value="all">全部（教師與學生）</option>
+                    <option value="teacher">僅授課教師</option>
+                    <option value="student">僅學生</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="annTitle">公告標題</label>
+                <input type="text" id="annTitle" maxlength="200" placeholder="例如：期末週教室借用請於三天前提出申請" required>
+            </div>
+            <div class="form-group">
+                <label for="annContent">詳細內容（選填）</label>
+                <textarea id="annContent" placeholder="補充說明事項、時間或注意事項..."></textarea>
+            </div>
+            <button type="submit" style="width:100%;">發布公告</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>
+            <span><i class="ic ic-message" aria-hidden="true"></i>公告列表</span>
+            <div class="filter-tabs" id="annFilterTabs" style="display:none;">
+                <button type="button" class="filter-tab active" onclick="setFilter('all_view', this)">全部</button>
+                <button type="button" class="filter-tab" onclick="setFilter('all', this)">全部對象</button>
+                <button type="button" class="filter-tab" onclick="setFilter('teacher', this)">教師</button>
+                <button type="button" class="filter-tab" onclick="setFilter('student', this)">學生</button>
+            </div>
+        </h2>
+        <div class="announcement-list" id="announcementList">
+            <div class="empty-state">載入中…</div>
+        </div>
+    </div>
+</div>
+
+<div id="noticeModal" class="course-submit-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
+    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMessage" onclick="event.stopPropagation()">
+        <h2 id="noticeTitle">提示</h2>
+        <div id="noticeMessage" class="notice-message" aria-live="assertive"></div>
+        <div class="notice-actions">
+            <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
+        </div>
+    </section>
+</div>
+
+<script>
+    const API_BASE = '/api';
+    let allAnnouncements = [];
+    let activeFilter = 'all_view';
+    const noticeQueue = [];
+    let noticeReturnFocusElement = null;
+
+    function showCenteredNotice(message, title = '提示') {
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) {
+            noticeReturnFocusElement = document.activeElement;
+        }
+        noticeQueue.push({
+            message: String(message ?? ''),
+            title: String(title || '提示')
+        });
+        if (!modal.classList.contains('is-open')) {
+            displayNextNotice();
+        }
+    }
+
+    function displayNextNotice() {
+        if (noticeQueue.length === 0) return;
+        const nextNotice = noticeQueue.shift();
+        document.getElementById('noticeTitle').textContent = nextNotice.title;
+        const container = document.getElementById('noticeMessage');
+        container.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'notice-summary';
+        p.textContent = nextNotice.message;
+        container.appendChild(p);
+        const modal = document.getElementById('noticeModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('noticeCloseButton').focus();
+    }
+
+    function closeNoticeModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) return;
+        if (noticeQueue.length > 0) {
+            displayNextNotice();
+            return;
+        }
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        if (noticeReturnFocusElement?.isConnected) {
+            noticeReturnFocusElement.focus();
+        }
+        noticeReturnFocusElement = null;
+    }
+
+    window.alert = showCenteredNotice;
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeNoticeModal();
+    });
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getCurrentUser() {
+        try {
+            return JSON.parse(localStorage.getItem('se_user') || 'null');
+        } catch {
+            return null;
+        }
+    }
+
+    function getAuthHeaders(includeJson = false) {
+        const headers = {};
+        const token = localStorage.getItem('se_token');
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (includeJson) headers['Content-Type'] = 'application/json';
+        return headers;
+    }
+
+    function logout() {
+        localStorage.removeItem('se_user');
+        localStorage.removeItem('se_token');
+        window.location.href = '/';
+    }
+
+    function setFilter(filter, btn) {
+        activeFilter = filter;
+        document.querySelectorAll('#annFilterTabs .filter-tab').forEach(el => el.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderAnnouncements();
+    }
+
+    function renderAnnouncements() {
+        const user = getCurrentUser();
+        const isAdmin = user?.role === 'admin';
+        const listEl = document.getElementById('announcementList');
+        const targetLabels = {
+            all: '全部對象',
+            teacher: '教師',
+            student: '學生'
+        };
+
+        const filtered = isAdmin && activeFilter !== 'all_view'
+            ? allAnnouncements.filter(item => item.target_role === activeFilter)
+            : allAnnouncements;
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="empty-state">目前沒有公告。</div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered.map(item => {
+            const roleKey = item.target_role || 'all';
+            const roleText = targetLabels[roleKey] || '全部對象';
+            const dateText = item.date_label || '';
+            const contentHtml = item.content
+                ? `<p class="announcement-content">${escapeHtml(item.content)}</p>`
+                : '';
+            const deleteBtn = isAdmin
+                ? `<button type="button" class="btn-danger" onclick="deleteAnnouncement(${Number(item.announcement_id)})">刪除</button>`
+                : '';
+            return `
+                <article class="announcement-item">
+                    <div class="announcement-top">
+                        <div class="announcement-title-wrap">
+                            <strong>${escapeHtml(item.title)}</strong>
+                            <span class="target-badge ${roleKey}">${roleText}</span>
+                        </div>
+                        ${deleteBtn}
+                    </div>
+                    <div class="announcement-meta">${escapeHtml(dateText)} · 發布者：${escapeHtml(item.author_name || '管理員')}</div>
+                    ${contentHtml}
+                </article>
+            `;
+        }).join('');
+    }
+
+    async function loadAnnouncements() {
+        const res = await fetch(`${API_BASE}/announcements`, {
+            headers: getAuthHeaders(),
+            cache: 'no-store'
+        });
+        if (res.status === 401) {
+            logout();
+            return;
+        }
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || '讀取公告失敗');
+        }
+        const data = await res.json();
+        allAnnouncements = data.announcements || [];
+        renderAnnouncements();
+    }
+
+    async function handlePublishAnnouncement(event) {
+        event.preventDefault();
+        const payload = {
+            target_role: document.getElementById('annTarget').value,
+            title: document.getElementById('annTitle').value.trim(),
+            content: document.getElementById('annContent').value.trim()
+        };
+        if (!payload.title) {
+            alert('請輸入公告標題');
+            return;
+        }
+        try {
+            const res = await fetch(`${API_BASE}/announcements`, {
+                method: 'POST',
+                headers: getAuthHeaders(true),
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                alert(data.detail || '發布公告失敗');
+                return;
+            }
+            document.getElementById('announcementForm').reset();
+            await loadAnnouncements();
+            alert('公告已發布！');
+        } catch {
+            alert('無法連線至後端伺服器');
+        }
+    }
+
+    async function deleteAnnouncement(id) {
+        try {
+            const res = await fetch(`${API_BASE}/announcements/${id}`, {
+                method: 'DELETE',
+                headers: getAuthHeaders()
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                alert(data.detail || '刪除公告失敗');
+                return;
+            }
+            await loadAnnouncements();
+        } catch {
+            alert('無法連線至後端伺服器');
+        }
+    }
+
+    (function init() {
+        const user = getCurrentUser();
+        const token = localStorage.getItem('se_token');
+        if (!user || !token) {
+            window.location.href = '/';
+            return;
+        }
+        document.getElementById('userDisplay').textContent = `您好，${user.full_name}`;
+        document.getElementById('roleBadge').textContent = {
+            admin: '系統管理員',
+            teacher: '授課老師',
+            student: '學生'
+        }[user.role] || user.role;
+
+        const isAdmin = user.role === 'admin';
+        document.getElementById('publishAnnouncementCard').style.display = isAdmin ? 'block' : 'none';
+        document.getElementById('annFilterTabs').style.display = isAdmin ? 'flex' : 'none';
+        document.getElementById('announcementsContainer').classList.toggle('is-readonly', !isAdmin);
+
+        loadAnnouncements().catch(err => {
+            document.getElementById('announcementList').innerHTML =
+                `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+        });
+    })();
+</script>
+</body>
+</html>

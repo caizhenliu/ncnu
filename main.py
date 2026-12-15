@@ -6,6 +6,7 @@ import router as auth
 import schedule
 import rooms
 import bookings
+import announcements
 
 app = FastAPI(title="1151 軟體工程學期專案 - 管院空間與排課系統")
 
@@ -21,6 +22,7 @@ app.include_router(auth.router)
 app.include_router(schedule.router)
 app.include_router(rooms.router)
 app.include_router(bookings.router)
+app.include_router(announcements.router)
 
 # 靜態檔案（360 全景照片等）
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -54,5 +56,12 @@ def serve_account_review_page():
     # 不讓瀏覽器快取，頁面改版後使用者馬上拿到新版（和其他頁面一致）
     return FileResponse(
         "account-review.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+@app.get("/announcements")
+def serve_announcements_page():
+    return FileResponse(
+        "announcements.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
     )

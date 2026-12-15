@@ -55,6 +55,56 @@ header h1 {
     align-items: center;
     min-width: 0;
 }
+.header-brand-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+/* ---------- 密碼顯示／隱藏眼睛按鈕 ---------- */
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+.password-input-wrap input {
+    width: 100%;
+    padding-right: 42px !important;
+}
+button.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%) !important;
+    display: inline-grid;
+    place-items: center;
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--text-soft, #7A6A5E) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+button.password-toggle-btn:hover {
+    color: var(--theme-coffee, #735D4C) !important;
+    background: rgba(154, 181, 184, 0.2) !important;
+    box-shadow: none !important;
+    transform: translateY(-50%) !important;
+}
+button.password-toggle-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
 .header-brand-logo {
     display: block;
     height: 56px;
@@ -63,7 +113,57 @@ header h1 {
     object-fit: contain;
 }
 @media (max-width: 600px) {
-    .header-brand-logo {
+    .header-brand-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+/* ---------- 密碼顯示／隱藏眼睛按鈕 ---------- */
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+.password-input-wrap input {
+    width: 100%;
+    padding-right: 42px !important;
+}
+button.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%) !important;
+    display: inline-grid;
+    place-items: center;
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--text-soft, #7A6A5E) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+button.password-toggle-btn:hover {
+    color: var(--theme-coffee, #735D4C) !important;
+    background: rgba(154, 181, 184, 0.2) !important;
+    box-shadow: none !important;
+    transform: translateY(-50%) !important;
+}
+button.password-toggle-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+.header-brand-logo {
         height: 40px;
     }
 }

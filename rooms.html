@@ -301,13 +301,13 @@
         .equip-tag small { color: var(--text-soft); font-weight: normal; }
         .hidden { display: none !important; }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
+    <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-forgot1">
-    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-pw1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
 
@@ -940,8 +940,18 @@
     });
 
     // ---------- 初始化 ----------
+    const initialParams = new URLSearchParams(window.location.search);
+    const initialKeyword = initialParams.get('q');
+    const initialRoomId = Number(initialParams.get('room_id'));
+    if (initialKeyword) {
+        document.getElementById('fKeyword').value = initialKeyword;
+    }
     renderAuth();
-    loadFloors().then(loadRooms).catch(err => {
+    loadFloors().then(loadRooms).then(() => {
+        if (initialRoomId && rooms.some(r => r.room_id === initialRoomId)) {
+            selectRoom(initialRoomId);
+        }
+    }).catch(err => {
         document.getElementById('roomList').innerHTML = `<div class="empty">無法連線至後端：${escapeHtml(err.message)}</div>`;
     });
 </script>
