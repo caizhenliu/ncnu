@@ -819,7 +819,7 @@
 
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h2 style="border:none; margin:0;"><i class="ic ic-calendar-days" aria-hidden="true"></i>學期排課狀態週課表</h2>
+                <h2 id="calendarCardTitle" style="border:none; margin:0;"><i class="ic ic-calendar-days" aria-hidden="true"></i>學期排課狀態週課表</h2>
                 <span id="dragHint" style="font-size:0.85rem; color:#735D4C; font-weight:bold;"></span>
             </div>
             <div class="schedule-status-legend" style="margin-bottom:10px;">
@@ -1771,7 +1771,7 @@
         const isStudent = user.role === 'student';
         document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isStudent);
         document.getElementById('adminScheduleFilterCard').style.display =
-            user.role === 'admin' || isStudent ? 'block' : 'none';
+            user.role === 'admin' ? 'block' : 'none';
         document.getElementById('calendarInlineFilterBar').style.display =
             user.role === 'admin' || isStudent ? 'block' : 'none';
         const legendItems = document.querySelectorAll('.schedule-status-legend > span');
@@ -1782,6 +1782,14 @@
             document.getElementById('scheduleFilterType').closest('.form-group').style.display = '';
             document.getElementById('scheduleRoomFilterGroup').style.display = '';
         }
+
+        const calendarCardTitle = document.getElementById('calendarCardTitle');
+        if (calendarCardTitle) {
+            calendarCardTitle.innerHTML = isStudent
+                ? '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表'
+                : '<i class="ic ic-calendar-days" aria-hidden="true"></i>學期排課狀態週課表';
+        }
+        setRightTabLabel(0, isStudent ? '查詢教師／教室課表' : '週課表');
 
         if (user.role === 'admin') {
             document.getElementById('teacherId').required = true;
@@ -2054,14 +2062,18 @@
         renderScheduleView(dbCourses, getCurrentUser());
     }
 
-    function setRightQueryTabLabel(label) {
+    function setRightTabLabel(index, label) {
         const buttons = document.querySelectorAll('#mainAppSection .right-panel > .subtabs .subtab');
-        const queryButton = buttons[1];
-        if (!queryButton) return;
-        const icon = queryButton.querySelector('i');
-        queryButton.replaceChildren();
-        if (icon) queryButton.appendChild(icon);
-        queryButton.appendChild(document.createTextNode(label));
+        const button = buttons[index];
+        if (!button) return;
+        const icon = button.querySelector('i');
+        button.replaceChildren();
+        if (icon) button.appendChild(icon);
+        button.appendChild(document.createTextNode(label));
+    }
+
+    function setRightQueryTabLabel(label) {
+        setRightTabLabel(1, label);
     }
 
     function applyScheduleFilter() {

@@ -64,6 +64,7 @@
         { href: '/bookings', icon: 'package', label: '空間／物品預約借用' }
     ];
 
+    let scheduleModuleLabel = null;
     for (const module of modules) {
         const link = document.createElement('a');
         link.className = 'module-menu-link';
@@ -74,6 +75,7 @@
         icon.innerHTML = `<i class="ic ic-${module.icon} ic-only"></i>`;
         const label = document.createElement('span');
         label.textContent = module.label;
+        if (module.href === '/') scheduleModuleLabel = label;
         link.append(icon, label);
         if (window.location.pathname === module.href) {
             link.setAttribute('aria-current', 'page');
@@ -180,18 +182,23 @@
     setModuleNavigationVisible(hasUser);
 
     function updateAccountReviewLink() {
-        let isAdmin = false;
+        let user = null;
         try {
-            const user = JSON.parse(localStorage.getItem('se_user') || 'null');
-            isAdmin = user?.role === 'admin';
+            user = JSON.parse(localStorage.getItem('se_user') || 'null');
         } catch (error) {
             console.warn('無法讀取登入者資訊，已隱藏管理員模組連結。', error);
         }
 
+        const isAdmin = user?.role === 'admin';
+        const isStudent = user?.role === 'student';
+        if (scheduleModuleLabel) {
+            scheduleModuleLabel.textContent = isStudent ? '課表查詢' : '學期課程排課';
+        }
         const display = isAdmin ? 'flex' : 'none';
         accountReviewLink.style.display = display;
         divider.style.display = display === 'flex' ? 'block' : 'none';
     }
+    updateAccountReviewLink();
 
     function toggleModuleMenu() {
         if (panel.classList.contains('is-open')) {

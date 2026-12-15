@@ -551,8 +551,8 @@
         </div>
     </div>
 
-    <div>
-        <div class="card">
+    <div id="bookingRightPanel">
+        <div class="card" id="bookingCalendarCard">
             <h2>
                 <span><i class="ic ic-calendar-days" aria-hidden="true"></i>教室當週借用狀況</span>
                 <div class="legend">
@@ -587,7 +587,7 @@
             <div id="calendar"></div>
         </div>
 
-        <div class="card">
+        <div class="card" id="bookingRecordsCard">
             <h2>
                 <span id="recordsTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>借用紀錄</span>
                 <div class="filter-tabs" id="statusFilterTabs">
@@ -801,6 +801,13 @@
 
             document.getElementById('recordsTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>' +
                 (isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄');
+            const recordsTabBtn = document.querySelector('#bookingRightPanel > .subtabs .subtab:nth-of-type(2)');
+            if (recordsTabBtn) {
+                const icon = recordsTabBtn.querySelector('i');
+                recordsTabBtn.replaceChildren();
+                if (icon) recordsTabBtn.appendChild(icon);
+                recordsTabBtn.appendChild(document.createTextNode(isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄'));
+            }
             initApp();
         }
     }
@@ -1304,6 +1311,37 @@
     });
 
     checkAuth();
+</script>
+<script src="/static/subtabs.js?v=20261213-icons1"></script>
+<script>
+    (function () {
+        const rightPanel = document.getElementById('bookingRightPanel');
+        if (!rightPanel || !window.SubTabs) return;
+        window.bookingRightTabs = SubTabs.create(rightPanel, [
+            { id: 'calendar', icon: 'calendar-days', label: '教室當週借用狀況', panels: [document.getElementById('bookingCalendarCard')] },
+            { id: 'records', icon: 'clipboard', label: '我的預約借用紀錄', panels: [document.getElementById('bookingRecordsCard')] }
+        ], {
+            key: 'bookings-right',
+            label: '借用檢視',
+            onChange: id => {
+                if (id === 'calendar' && typeof calendar !== 'undefined' && calendar) {
+                    requestAnimationFrame(() => calendar.updateSize());
+                }
+            }
+        });
+        try {
+            const currentUser = JSON.parse(localStorage.getItem('se_user') || 'null');
+            if (currentUser?.role === 'admin') {
+                const recordsTabBtn = rightPanel.querySelector(':scope > .subtabs .subtab:nth-of-type(2)');
+                if (recordsTabBtn) {
+                    const icon = recordsTabBtn.querySelector('i');
+                    recordsTabBtn.replaceChildren();
+                    if (icon) recordsTabBtn.appendChild(icon);
+                    recordsTabBtn.appendChild(document.createTextNode('申請審核與領用/歸還管理'));
+                }
+            }
+        } catch (e) { /* 忽略 */ }
+    })();
 </script>
 </body>
 </html>
