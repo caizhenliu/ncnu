@@ -586,3 +586,176 @@ button.forgot-password-link:hover {
     from { opacity: 0; transform: translateY(12px) scale(0.96); }
     to { opacity: 1; transform: none; }
 }
+
+/* =========================================================
+   介面元件美化 v2：按鈕分層、柔色狀態按鈕、表單、週課表
+   只寫在這個共用檔，各頁面的 HTML 不用改。
+   用 :where() 排除特殊按鈕，讓一般按鈕的權重維持和頁面原本的 button {} 一樣，
+   頁面上的 inline style（寬度、間距）仍然有效。
+   ========================================================= */
+:root {
+    --ui-radius: 12px;
+    --ui-danger: #A8463C;   --ui-danger-bg: #F7E4E0;   --ui-danger-line: #EBC7C0;
+    --ui-warn: #8E5E1E;     --ui-warn-bg: #F6EAD3;     --ui-warn-line: #E8D3AC;
+    --ui-ok: #3D6B45;       --ui-ok-bg: #E2EEDF;       --ui-ok-line: #C4DBBF;
+    --ui-info: #3F6569;     --ui-info-bg: #DCE9EA;     --ui-info-line: #B9D0D2;
+    --ui-teal: #2E6A63;     --ui-teal-bg: #DAEDE9;     --ui-teal-line: #B6D8D1;
+}
+
+/* ---------- 主要按鈕（沒有特別 class 的按鈕：查詢、送出、儲存…） ---------- */
+button:where(:not(header *, .subtab, .forgot-password-link, .visitor-login-button,
+              [class*="notification"], [class*="module-"], [class*="review-toast"],
+              .equip-clear, .fc-button)) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    border-radius: var(--ui-radius);
+    background-color: var(--theme-coffee);
+    color: #FFF;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(62, 49, 40, 0.18);
+}
+button:where(:not(header *, .subtab, .forgot-password-link, .visitor-login-button,
+              [class*="notification"], [class*="module-"], [class*="review-toast"],
+              .equip-clear, .fc-button)):not(:disabled):hover {
+    background-color: var(--theme-coffee-dark);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 18px rgba(115, 93, 76, 0.28);
+}
+button .ic { flex: none; }
+
+/* ---------- 次要按鈕：白底咖啡字＋細框 ---------- */
+button.btn-secondary {
+    background-color: #FFFDF9;
+    color: var(--theme-coffee-dark);
+    border: 1px solid #D9CDB6;
+    box-shadow: 0 1px 2px rgba(62, 49, 40, 0.06);
+}
+button.btn-secondary:not(:disabled):hover {
+    background-color: var(--theme-salt-light);
+    border-color: var(--theme-salt);
+    color: var(--theme-ink);
+    box-shadow: 0 6px 14px rgba(95, 127, 131, 0.2);
+}
+
+/* ---------- 狀態按鈕：淡色底＋同色字，滑過才填滿 ---------- */
+button.btn-danger, button.btn-reject,
+button.btn-edit, button.btn-approve,
+button.btn-pickup, button.btn-return {
+    min-height: 32px;
+    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    box-shadow: none;
+}
+button.btn-danger, button.btn-reject { background-color: var(--ui-danger-bg); color: var(--ui-danger); border-color: var(--ui-danger-line); }
+button.btn-edit    { background-color: var(--ui-warn-bg); color: var(--ui-warn); border-color: var(--ui-warn-line); }
+button.btn-approve { background-color: var(--ui-ok-bg);   color: var(--ui-ok);   border-color: var(--ui-ok-line); }
+button.btn-pickup  { background-color: var(--ui-info-bg); color: var(--ui-info); border-color: var(--ui-info-line); }
+button.btn-return  { background-color: var(--ui-teal-bg); color: var(--ui-teal); border-color: var(--ui-teal-line); }
+
+button.btn-danger:not(:disabled):hover, button.btn-reject:not(:disabled):hover { background-color: var(--ui-danger); border-color: var(--ui-danger); color: #FFF; box-shadow: 0 6px 14px rgba(168, 70, 60, 0.25); }
+button.btn-edit:not(:disabled):hover    { background-color: var(--ui-warn); border-color: var(--ui-warn); color: #FFF; box-shadow: 0 6px 14px rgba(142, 94, 30, 0.25); }
+button.btn-approve:not(:disabled):hover { background-color: var(--ui-ok);   border-color: var(--ui-ok);   color: #FFF; box-shadow: 0 6px 14px rgba(61, 107, 69, 0.25); }
+button.btn-pickup:not(:disabled):hover  { background-color: var(--ui-info); border-color: var(--ui-info); color: #FFF; box-shadow: 0 6px 14px rgba(63, 101, 105, 0.25); }
+button.btn-return:not(:disabled):hover  { background-color: var(--ui-teal); border-color: var(--ui-teal); color: #FFF; box-shadow: 0 6px 14px rgba(46, 106, 99, 0.25); }
+
+button.btn-small { min-height: 32px; padding: 5px 12px; font-size: 0.82rem; border-radius: 10px; }
+
+/* ---------- 快速跳轉膠囊（1 個月後…） ---------- */
+button.week-jump-chip {
+    min-height: 32px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background-color: #FFFDF9;
+    color: var(--theme-coffee-dark);
+    border: 1px solid #DDD2BD;
+    font-weight: 600;
+    font-size: 0.85rem;
+    box-shadow: none;
+}
+button.week-jump-chip:not(:disabled):hover {
+    background-color: var(--theme-coffee);
+    border-color: var(--theme-coffee);
+    color: #FFF;
+    box-shadow: 0 6px 14px rgba(115, 93, 76, 0.22);
+}
+
+/* ---------- 表單欄位：柔和底色、較圓的角 ---------- */
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
+select,
+textarea {
+    border-radius: 10px;
+    border-color: #DDD2BD;
+    background-color: #FFFDF9;
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])):hover,
+select:hover,
+textarea:hover { border-color: var(--theme-coffee-soft); }
+::placeholder { color: #B0A293; }
+label { color: #5E4F44; }
+
+/* ---------- 卡片標題：圖示改海鹽藍、底線變細 ---------- */
+.card h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--theme-line) !important;
+    padding-bottom: 12px;
+    letter-spacing: 0.02em;
+}
+.card h2 > .ic:first-child {
+    flex: none;
+    color: var(--theme-salt-dark);
+}
+
+/* ---------- 表格 ---------- */
+.card table { border-collapse: separate; border-spacing: 0; }
+.card table th {
+    background: #F3EDE0;
+    color: var(--theme-coffee-dark);
+    font-weight: 700;
+}
+.card table th:first-child { border-top-left-radius: 10px; }
+.card table th:last-child { border-top-right-radius: 10px; }
+.card table tbody tr { transition: background-color 0.2s var(--theme-ease); }
+.card table tbody tr:hover { background: rgba(220, 231, 232, 0.45); }
+
+/* ---------- 週課表（FullCalendar） ---------- */
+.fc {
+    --fc-border-color: #ECE4D3;
+    --fc-today-bg-color: rgba(154, 181, 184, 0.14);
+    --fc-now-indicator-color: #C0584C;
+}
+.fc .fc-scrollgrid { border-radius: 14px; overflow: hidden; }
+.fc .fc-col-header-cell { background: #F6F1E6; }
+.fc .fc-col-header-cell.fc-day-today { background: var(--theme-salt-light); }
+.fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion { color: var(--theme-coffee-dark); }
+.fc .fc-timegrid-slot-label { color: #8A796C; font-size: 0.85rem; }
+
+/* 午休時段：原本的亮藍色改成奶油斜紋 */
+.fc .fc-timegrid-slot-lunch {
+    background-color: #F4EEE2 !important;
+    background-image: repeating-linear-gradient(135deg, rgba(160, 138, 121, 0.1) 0 6px, transparent 6px 12px) !important;
+}
+
+.fc .fc-timegrid-event,
+.fc .fc-daygrid-event {
+    border: none !important;
+    border-radius: 8px;
+    box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.18), 0 2px 6px rgba(62, 49, 40, 0.16);
+    transition: transform 0.18s var(--theme-ease), box-shadow 0.18s var(--theme-ease), filter 0.18s;
+}
+.fc .fc-timegrid-event:hover,
+.fc .fc-daygrid-event:hover {
+    filter: brightness(1.05);
+    box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.18), 0 8px 18px rgba(62, 49, 40, 0.24);
+    z-index: 5;
+}
+.fc .fc-event-main { padding: 3px 5px; line-height: 1.35; }
+
+@media (prefers-reduced-motion: reduce) {
+    button, .fc .fc-timegrid-event, .fc .fc-daygrid-event { transition: none !important; }
+}
