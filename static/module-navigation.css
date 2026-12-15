@@ -252,6 +252,14 @@
     font-weight: 700;
 }
 
+.module-menu-logo {
+    display: block;
+    height: 36px;
+    width: auto;
+    max-width: calc(100% - 46px);
+    object-fit: contain;
+}
+
 .module-menu-close {
     display: grid;
     width: 38px;

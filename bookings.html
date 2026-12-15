@@ -378,14 +378,76 @@
         .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: var(--text-soft); }
         .week-jump-date input { padding: 5px 8px; border: 1px solid var(--border-soft); border-radius: 8px; font-family: inherit; color: var(--text-dark); }
         .hidden { display: none !important; }
+
+        /* 統一置中提示視窗（與課表系統一致） */
+        .course-submit-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2200;
+            padding: 18px;
+            align-items: center;
+            justify-content: center;
+            background: rgba(74, 59, 50, 0.48);
+        }
+        .course-submit-modal.is-open { display: flex; }
+        .course-submit-dialog {
+            position: relative;
+            width: min(440px, 100%);
+            box-sizing: border-box;
+            padding: 24px 26px;
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            background: var(--card-bg);
+            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+            text-align: center;
+            animation: notice-pop 0.18s ease-out;
+        }
+        .notice-dialog h2 {
+            margin: 0 0 10px;
+            border: 0 !important;
+            padding: 0;
+            justify-content: center;
+            color: var(--text-dark);
+            font-size: 1.18rem;
+        }
+        .notice-message {
+            max-height: 60vh;
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+            text-align: center;
+            line-height: 1.65;
+            margin: 0;
+        }
+        .notice-summary {
+            margin: 0;
+            color: #5D4D44;
+            font-size: 0.96rem;
+            line-height: 1.6;
+        }
+        .notice-actions {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .notice-actions button {
+            min-width: 110px;
+            padding: 10px 20px;
+            font-size: 0.94rem;
+            border-radius: 10px;
+        }
+        @keyframes notice-pop {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
+    <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-bg1">
-    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
 
@@ -631,7 +693,72 @@
     </section>
 </div>
 
+<div id="noticeModal" class="course-submit-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
+    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMessage" onclick="event.stopPropagation()">
+        <h2 id="noticeTitle">提示</h2>
+        <div id="noticeMessage" class="notice-message" aria-live="assertive"></div>
+        <div class="notice-actions">
+            <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
+        </div>
+    </section>
+</div>
+
 <script>
+    const noticeQueue = [];
+    let noticeReturnFocusElement = null;
+
+    function showCenteredNotice(message, title = '提示') {
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) {
+            noticeReturnFocusElement = document.activeElement;
+        }
+        noticeQueue.push({
+            message: String(message ?? ''),
+            title: String(title || '提示')
+        });
+        if (!modal.classList.contains('is-open')) {
+            displayNextNotice();
+        }
+    }
+
+    function displayNextNotice() {
+        if (noticeQueue.length === 0) return;
+        const nextNotice = noticeQueue.shift();
+        document.getElementById('noticeTitle').textContent = nextNotice.title;
+        const container = document.getElementById('noticeMessage');
+        container.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'notice-summary';
+        p.textContent = nextNotice.message;
+        container.appendChild(p);
+        const modal = document.getElementById('noticeModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('noticeCloseButton').focus();
+    }
+
+    function closeNoticeModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('noticeModal');
+        if (!modal.classList.contains('is-open')) return;
+        if (noticeQueue.length > 0) {
+            displayNextNotice();
+            return;
+        }
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        if (noticeReturnFocusElement?.isConnected) {
+            noticeReturnFocusElement.focus();
+        }
+        noticeReturnFocusElement = null;
+    }
+
+    window.alert = showCenteredNotice;
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            closeNoticeModal();
+        }
+    });
     const API = '/api';
     let rooms = [];
     let allRecords = [];
@@ -765,7 +892,7 @@
             localStorage.setItem('se_user', JSON.stringify(data.user));
             localStorage.setItem('se_token', data.token);
             e.target.reset();
-            checkAuth();
+            window.location.href = '/';
         } catch {
             alert('無法連線至後端伺服器');
         }

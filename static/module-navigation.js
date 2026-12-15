@@ -1,4 +1,41 @@
 (() => {
+    const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_CLOSED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
+
+    function initPasswordToggles() {
+        document.querySelectorAll('input[type="password"]').forEach(input => {
+            if (input.closest('.password-input-wrap')) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'password-input-wrap';
+            input.parentNode.insertBefore(wrap, input);
+            wrap.appendChild(input);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'password-toggle-btn';
+            btn.setAttribute('aria-label', '顯示密碼');
+            btn.setAttribute('aria-pressed', 'false');
+            btn.innerHTML = EYE_OPEN_SVG;
+
+            const syncButton = visible => {
+                input.type = visible ? 'text' : 'password';
+                btn.setAttribute('aria-label', visible ? '隱藏密碼' : '顯示密碼');
+                btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+                btn.innerHTML = visible ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+            };
+
+            btn.addEventListener('click', () => {
+                syncButton(input.type === 'password');
+                input.focus();
+            });
+            input.form?.addEventListener('reset', () => {
+                syncButton(false);
+            });
+            wrap.appendChild(btn);
+        });
+    }
+    initPasswordToggles();
+
     const header = document.querySelector('header');
     if (!header) return;
     if (new URLSearchParams(window.location.search).get('visitor') === '1') return;
@@ -9,7 +46,24 @@
     header.classList.add('module-app-header');
 
     const heading = header.querySelector('h1');
-    if (heading) heading.innerHTML = '<img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo">';
+    if (heading) {
+        heading.innerHTML = '<a href="/" class="header-brand-link" aria-label="回到首頁"><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></a>';
+        const brandLink = heading.querySelector('.header-brand-link');
+        if (brandLink) {
+            brandLink.addEventListener('click', event => {
+                const role = getCurrentUser()?.role;
+                if (
+                    window.location.pathname === '/' &&
+                    (role === 'student' || role === 'teacher' || role === 'admin') &&
+                    typeof window.openRoleHomeView === 'function'
+                ) {
+                    event.preventDefault();
+                    closeModuleMenu();
+                    window.openRoleHomeView();
+                }
+            });
+        }
+    }
 
     const navigation = document.createElement('div');
     navigation.className = 'module-navigation';
@@ -42,8 +96,10 @@
 
     const top = document.createElement('div');
     top.className = 'module-menu-top';
-    const title = document.createElement('span');
-    title.textContent = '切換模組';
+    const title = document.createElement('img');
+    title.src = '/static/ncnu-menu-logo.png';
+    title.alt = '國立暨南國際大學 管理學院';
+    title.className = 'module-menu-logo';
     const closeButton = document.createElement('button');
     closeButton.type = 'button';
     closeButton.className = 'module-menu-close';
@@ -58,12 +114,39 @@
     menuHeading.textContent = '模組清單';
     panel.appendChild(menuHeading);
 
+    const homeLink = document.createElement('a');
+    homeLink.className = 'module-menu-link';
+    homeLink.id = 'moduleHomeLink';
+    homeLink.href = '/';
+    homeLink.style.display = 'none';
+    const homeIcon = document.createElement('span');
+    homeIcon.className = 'module-menu-icon';
+    homeIcon.setAttribute('aria-hidden', 'true');
+    homeIcon.innerHTML = '<i class="ic ic-home ic-only"></i>';
+    const homeLabel = document.createElement('span');
+    homeLabel.textContent = '首頁';
+    homeLink.append(homeIcon, homeLabel);
+    homeLink.addEventListener('click', event => {
+        const role = getCurrentUser()?.role;
+        if (
+            window.location.pathname === '/' &&
+            (role === 'student' || role === 'teacher' || role === 'admin') &&
+            typeof window.openRoleHomeView === 'function'
+        ) {
+            event.preventDefault();
+            closeModuleMenu();
+            window.openRoleHomeView();
+        }
+    });
+    panel.appendChild(homeLink);
+
     const modules = [
         { href: '/', icon: 'calendar', label: '學期課程排課' },
         { href: '/rooms', icon: 'building', label: '管院空間查詢' },
         { href: '/bookings', icon: 'package', label: '空間／物品預約借用' }
     ];
 
+    let scheduleModuleLink = null;
     let scheduleModuleLabel = null;
     for (const module of modules) {
         const link = document.createElement('a');
@@ -75,13 +158,44 @@
         icon.innerHTML = `<i class="ic ic-${module.icon} ic-only"></i>`;
         const label = document.createElement('span');
         label.textContent = module.label;
-        if (module.href === '/') scheduleModuleLabel = label;
+        if (module.href === '/') {
+            scheduleModuleLink = link;
+            scheduleModuleLabel = label;
+            link.addEventListener('click', event => {
+                const role = getCurrentUser()?.role;
+                if (
+                    window.location.pathname === '/' &&
+                    (role === 'student' || role === 'teacher' || role === 'admin') &&
+                    typeof window.openRoleScheduleView === 'function'
+                ) {
+                    event.preventDefault();
+                    closeModuleMenu();
+                    window.openRoleScheduleView();
+                }
+            });
+        }
         link.append(icon, label);
         if (window.location.pathname === module.href) {
             link.setAttribute('aria-current', 'page');
         }
         panel.appendChild(link);
     }
+
+    const announcementLink = document.createElement('a');
+    announcementLink.id = 'moduleAnnouncementsLink';
+    announcementLink.className = 'module-menu-link';
+    announcementLink.href = '/announcements';
+    const annIcon = document.createElement('span');
+    annIcon.className = 'module-menu-icon';
+    annIcon.setAttribute('aria-hidden', 'true');
+    annIcon.innerHTML = '<i class="ic ic-message ic-only"></i>';
+    const annLabel = document.createElement('span');
+    annLabel.textContent = '公告欄';
+    announcementLink.append(annIcon, annLabel);
+    if (window.location.pathname === '/announcements') {
+        announcementLink.setAttribute('aria-current', 'page');
+    }
+    panel.appendChild(announcementLink);
 
     const divider = document.createElement('div');
     divider.className = 'module-menu-divider';
@@ -191,13 +305,39 @@
 
         const isAdmin = user?.role === 'admin';
         const isStudent = user?.role === 'student';
+        const isTeacher = user?.role === 'teacher';
+        const hasHome = isStudent || isTeacher || isAdmin;
+        homeLink.style.display = hasHome ? 'flex' : 'none';
+        if (scheduleModuleLink) {
+            scheduleModuleLink.href = hasHome ? '/?view=schedule' : '/';
+        }
         if (scheduleModuleLabel) {
             scheduleModuleLabel.textContent = isStudent ? '課表查詢' : '學期課程排課';
+        }
+        if (window.location.pathname === '/') {
+            if (hasHome) {
+                const homeActive = typeof window.isRoleHomeActive === 'function'
+                    ? window.isRoleHomeActive()
+                    : new URLSearchParams(window.location.search).get('view') !== 'schedule';
+                if (homeActive) {
+                    homeLink.setAttribute('aria-current', 'page');
+                    scheduleModuleLink?.removeAttribute('aria-current');
+                } else {
+                    homeLink.removeAttribute('aria-current');
+                    scheduleModuleLink?.setAttribute('aria-current', 'page');
+                }
+            } else {
+                homeLink.removeAttribute('aria-current');
+                scheduleModuleLink?.setAttribute('aria-current', 'page');
+            }
         }
         const display = isAdmin ? 'flex' : 'none';
         accountReviewLink.style.display = display;
         divider.style.display = display === 'flex' ? 'block' : 'none';
+        annLabel.textContent = isAdmin ? '公告管理' : '公告欄';
+        announcementLink.style.display = user ? 'flex' : 'none';
     }
+    window.updateModuleNavigationState = updateAccountReviewLink;
     updateAccountReviewLink();
 
     function toggleModuleMenu() {
