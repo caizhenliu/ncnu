@@ -187,39 +187,36 @@
             0%, 100% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 0 rgba(115, 93, 76, 0.5); }
             50% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 8px rgba(115, 93, 76, 0); }
         }
-        /* ---------- 平面圖／立體圖切換 ---------- */
-        .plan-view-toggle {
-            display: inline-flex;
-            padding: 3px;
-            gap: 2px;
-            border-radius: 999px;
-            background: #F3EDE0;
-            border: 1px solid var(--border-soft);
+        /* ---------- 平面圖舞台：立體圖與平面圖疊在同一個位置，高度跟著切換 ---------- */
+        .plan-stage {
+            position: relative;
+            width: 100%;
+            transition: height 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
         }
-        .plan-view-toggle button {
-            min-height: 30px;
-            padding: 4px 14px;
-            border-radius: 999px;
-            border: none;
-            background: transparent;
-            color: var(--text-soft);
-            font-size: 0.85rem;
-            font-weight: 700;
-            box-shadow: none;
+        .plan-stage > .floor-plan,
+        .plan-stage > .floor-stack {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
         }
-        .plan-view-toggle button:not(:disabled):hover { background: rgba(154, 181, 184, 0.25); color: var(--text-dark); box-shadow: none; transform: none; }
-        .plan-view-toggle button[aria-pressed="true"],
-        .plan-view-toggle button[aria-pressed="true"]:not(:disabled):hover {
-            background: var(--accent-pink-dark);
-            color: #FFF;
-            box-shadow: 0 3px 8px rgba(115, 93, 76, 0.3);
+        .plan-stage > .floor-plan[hidden],
+        .plan-stage > .floor-stack[hidden] { display: none; }
+        /* 平面圖出現：圖片淡入、教室標記依序彈出 */
+        .floor-plan.plan-enter { animation: plan-fade-in 0.35s ease both; }
+        .floor-plan.plan-enter .marker { animation: marker-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 25ms + 0.1s); }
+        .floor-plan.plan-enter .marker.selected { animation: marker-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both, pulse 1.6s ease-in-out 0.6s infinite; }
+        @keyframes plan-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes marker-pop {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
         }
+        .plan-back-3d { animation: plan-fade-in 0.3s ease both; }
+        .plan-back-3d[hidden] { display: none !important; }
 
         /* ---------- 樓層堆疊立體圖 ---------- */
         .floor-stack {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 1.45 / 1;
+            height: 100%;
             border-radius: 14px;
             overflow: hidden;
             background:
@@ -231,8 +228,8 @@
             cursor: grab;
             touch-action: none;
             user-select: none;
+            transition: background-color 0.5s, border-color 0.5s, border-radius 0.5s;
         }
-        .floor-stack[hidden] { display: none; }
         .floor-stack.dragging { cursor: grabbing; }
         .floor-stack-title {
             position: absolute;
@@ -241,6 +238,7 @@
             z-index: 2;
             pointer-events: none;
             line-height: 1.3;
+            transition: opacity 0.3s;
         }
         .floor-stack-title strong { display: block; font-size: 1rem; color: var(--text-dark); letter-spacing: 0.04em; }
         .floor-stack-title span { font-size: 0.75rem; color: var(--text-soft); letter-spacing: 0.12em; }
@@ -249,6 +247,7 @@
             right: 12px;
             top: 12px;
             z-index: 2;
+            transition: opacity 0.3s;
         }
         .stack-rotor {
             position: absolute;
@@ -259,7 +258,12 @@
             transform-style: preserve-3d;
             transform: translate(-50%, -50%) rotateX(var(--rx, 58deg)) rotateZ(var(--rz, -28deg));
         }
-        .floor-stack:not(.dragging) .stack-rotor { transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1); }
+        .floor-stack:not(.dragging) .stack-rotor {
+            transition: transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        width 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        height 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        top 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
         .stack-layer {
             position: absolute;
             inset: 0;
@@ -272,13 +276,16 @@
             box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6) inset, 0 18px 30px rgba(62, 49, 40, 0.16);
             cursor: pointer;
             transform: translateZ(calc(var(--z) * var(--gap, 70px)));
-            transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.3s, box-shadow 0.3s, border-color 0.3s;
+            transition: transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.45s,
+                        background-size 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        background-position 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        border-radius 0.75s, box-shadow 0.3s, border-color 0.3s;
             outline: none;
         }
         .floor-stack.collapsed .stack-layer { transform: translateZ(0); opacity: 0; }
-        .stack-rotor:hover .stack-layer:not(:hover):not(:focus-visible) { opacity: 0.4; }
-        .stack-layer:hover,
-        .stack-layer:focus-visible {
+        .floor-stack:not(.extracting) .stack-rotor:hover .stack-layer:not(:hover):not(:focus-visible) { opacity: 0.4; }
+        .floor-stack:not(.extracting) .stack-layer:hover,
+        .floor-stack:not(.extracting) .stack-layer:focus-visible {
             transform: translateZ(calc(var(--z) * var(--gap, 70px) + 18px));
             border-color: var(--accent-pink-dark);
             box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 26px 40px rgba(62, 49, 40, 0.26);
@@ -296,6 +303,7 @@
             font-size: 1.05rem;
             text-align: center;
             box-shadow: 0 4px 10px rgba(62, 49, 40, 0.3);
+            transition: opacity 0.3s;
         }
         .stack-layer-tag small { display: block; font-size: 0.62rem; font-weight: 600; opacity: 0.85; letter-spacing: 0.05em; }
         .stack-layer.current .stack-layer-tag { background: #5F7F83; color: #FFF; box-shadow: 0 0 0 3px #FFF, 0 4px 10px rgba(62, 49, 40, 0.3); }
@@ -307,19 +315,47 @@
             background: #C0584C;
             border: 3px solid #FFF;
             transform: translate(-50%, -50%);
-            box-shadow: 0 0 0 0 rgba(192, 88, 76, 0.55);
             animation: stack-pin-pulse 1.6s ease-out infinite;
         }
         @keyframes stack-pin-pulse {
             0% { box-shadow: 0 0 0 0 rgba(192, 88, 76, 0.55); }
             100% { box-shadow: 0 0 0 14px rgba(192, 88, 76, 0); }
         }
+
+        /* 拉出樓層：整疊轉平，選中的樓層回到正面並展開成完整平面圖，其他樓層往上下飛走淡出 */
+        .floor-stack.extracting { cursor: default; pointer-events: none; background: #FFF; border-color: #6D4C41; border-radius: 6px; }
+        .floor-stack.extracting .floor-stack-title,
+        .floor-stack.extracting .floor-stack-reset,
+        .floor-stack.extracting .stack-layer-tag,
+        .floor-stack.extracting .stack-pin { opacity: 0; }
+        .floor-stack.extracting .stack-rotor {
+            top: 50%;
+            width: var(--fw);
+            height: var(--fh);
+            transform: translate(-50%, -50%) rotateX(0deg) rotateZ(0deg);
+        }
+        .floor-stack.extracting .stack-layer {
+            opacity: 0;
+            transform: translateZ(calc(var(--z) * var(--gap, 70px) * 2.4));
+        }
+        .floor-stack.extracting .stack-layer.picked {
+            opacity: 1;
+            transform: translateZ(0);
+            background-size: 100% auto;
+            background-position: 0 0;
+            background-color: #FFF;
+            border-color: transparent;
+            border-radius: 0;
+            box-shadow: none;
+        }
+        .floor-stack.no-anim,
+        .floor-stack.no-anim * { transition: none !important; }
+
         @media (prefers-reduced-motion: reduce) {
-            .stack-rotor, .stack-layer { transition: none !important; }
-            .stack-pin { animation: none; }
+            .plan-stage, .stack-rotor, .stack-layer { transition: none !important; }
+            .stack-pin, .floor-plan.plan-enter, .floor-plan.plan-enter .marker { animation: none !important; }
         }
         @media (max-width: 600px) {
-            .floor-stack { aspect-ratio: 1 / 1; }
             .floor-stack-title strong { font-size: 0.9rem; }
             .stack-layer-tag { font-size: 0.85rem; min-width: 36px; padding: 3px 7px; left: -10px; top: -10px; }
         }
@@ -509,17 +545,18 @@
         <div class="card">
             <h2>
                 <span><i class="ic ic-map" aria-hidden="true"></i>管院平面圖</span>
-                <span class="plan-view-toggle" id="planViewToggle" role="group" aria-label="平面圖顯示方式">
-                    <button type="button" data-view="2d" aria-pressed="true" onclick="setPlanView('2d')">平面圖</button>
-                    <button type="button" data-view="3d" aria-pressed="false" onclick="setPlanView('3d')">立體圖</button>
-                </span>
+                <button type="button" class="btn-secondary btn-small plan-back-3d" id="planBack3d" onclick="backToStack()" hidden>
+                    <i class="ic ic-building" aria-hidden="true"></i>返回立體圖
+                </button>
             </h2>
             <div class="floor-tabs" id="floorTabs"></div>
-            <div class="floor-plan" id="floorPlan"></div>
-            <div class="floor-stack" id="floorStack" hidden>
-                <div class="floor-stack-title"><strong>NCNU 管理學院</strong><span>樓層立體圖 ・ B1～4F</span></div>
-                <button type="button" class="btn-secondary btn-small floor-stack-reset" onclick="resetStackAngle()">回到預設角度</button>
-                <div class="stack-rotor" id="stackRotor"></div>
+            <div class="plan-stage" id="planStage">
+                <div class="floor-plan" id="floorPlan" hidden></div>
+                <div class="floor-stack" id="floorStack" hidden>
+                    <div class="floor-stack-title"><strong>NCNU 管理學院</strong><span>樓層立體圖 ・ B1～4F</span></div>
+                    <button type="button" class="btn-secondary btn-small floor-stack-reset" onclick="resetStackAngle()">回到預設角度</button>
+                    <div class="stack-rotor" id="stackRotor"></div>
+                </div>
             </div>
             <div class="placeholder-hint" id="planHint"></div>
         </div>
@@ -826,34 +863,36 @@
     }
 
     // ---------- 樓層堆疊立體圖 ----------
-    // 把各樓層平面圖疊成立體模型：拖曳旋轉、點樓層展開回該層平面圖
-    // 看板照片只取建築物那一塊（左右各裁掉標題與圖例），裁切範圍和 .stack-layer 的 background-size/position 對應
+    // 一進頁面先顯示整棟樓的立體圖；選教室（或點樓層）時，那一層會從立體圖拉出來、轉平、展開成平面圖。
+    // 看板照片在立體圖只取建築物那一塊（裁掉標題與圖例），裁切範圍和 .stack-layer 的 background-size/position 對應
     const STACK_CROP = { x: 3, y: 24, w: 81, h: 75 };
     const STACK_DEFAULT = { rx: 58, rz: -28 };
-    let planView = '2d';
+    const PLAN_ASPECT = 928 / 1964;      // 平面圖照片的高寬比
+    const EXTRACT_MS = 760;
+    let planView = '3d';
     let stackAngle = { ...STACK_DEFAULT };
-
-    function setPlanView(view) {
-        if (view === '3d' && picking) return;
-        planView = view;
-        const is3d = view === '3d';
-        document.querySelectorAll('#planViewToggle button').forEach(b =>
-            b.setAttribute('aria-pressed', String(b.dataset.view === view)));
-        document.getElementById('floorPlan').hidden = is3d;
-        document.getElementById('floorStack').hidden = !is3d;
-        if (is3d) {
-            renderStack();
-            document.getElementById('planHint').textContent = '拖曳可旋轉角度，滑過樓層會浮起，點選樓層即可展開該層平面圖。';
-        } else {
-            renderPlan();
-        }
-    }
+    let planAnimating = false;
+    let stackShown = false;
 
     function stackFloors() {
         return FLOOR_ORDER.filter(f => FLOOR_PLAN_IMAGES[f]);
     }
 
-    function renderStack(animate = true) {
+    function stageWidth() {
+        return document.getElementById('planStage').clientWidth || 600;
+    }
+
+    // 立體圖高度：電腦版寬 ÷ 1.45，手機版接近正方形
+    function stackHeight() {
+        const w = stageWidth();
+        return Math.round(w < 520 ? w : w / 1.45);
+    }
+
+    function setStageHeight(h) {
+        document.getElementById('planStage').style.height = Math.round(h) + 'px';
+    }
+
+    function renderStack(animate = false) {
         const stack = document.getElementById('floorStack');
         const rotor = document.getElementById('stackRotor');
         const floors = stackFloors();
@@ -872,18 +911,22 @@
         }).join('');
         sizeStack();
         applyStackAngle();
-        // 進場：先疊在一起再展開
         if (!animate) return;
+        // 進場：先疊在一起再展開
         stack.classList.add('collapsed');
-        requestAnimationFrame(() => requestAnimationFrame(() => stack.classList.remove('collapsed')));
+        setTimeout(() => stack.classList.remove('collapsed'), 30);
     }
 
     function sizeStack() {
         const stack = document.getElementById('floorStack');
-        const w = stack.clientWidth || 600;
+        const w = stageWidth();
         const lw = Math.round(w * (w < 520 ? 0.74 : 0.6));
         stack.style.setProperty('--lw', lw + 'px');
         stack.style.setProperty('--gap', Math.round(lw * 0.19) + 'px');
+        // 拉平後的大小＝平面圖的大小（扣掉平面圖 2px 外框）
+        stack.style.setProperty('--fw', (w - 4) + 'px');
+        stack.style.setProperty('--fh', ((w - 4) * PLAN_ASPECT) + 'px');
+        if (planView === '3d' && !planAnimating) setStageHeight(stackHeight());
     }
 
     function applyStackAngle() {
@@ -897,15 +940,105 @@
         applyStackAngle();
     }
 
-    function openFloorFromStack(floor) {
-        switchFloor(floor);
+    function updatePlanHint() {
+        document.getElementById('planHint').textContent = planView === '3d'
+            ? '點選樓層或左側的教室，該樓層會從立體圖拉出來展開成平面圖；拖曳可旋轉角度。'
+            : (FLOOR_PLAN_IMAGES[currentFloor]
+                ? '點選平面圖上的教室可查看詳細資料。按標題旁的「返回立體圖」可看整棟樓。'
+                : '點選平面圖上的教室可查看詳細資料。此樓層尚無實際平面圖，目前為示意配置。');
+    }
+
+    // 顯示平面圖（不播動畫），並把舞台高度設成平面圖的高度
+    function showFlatPlan(enter) {
+        const plan = document.getElementById('floorPlan');
+        planView = '2d';
+        document.getElementById('floorStack').hidden = true;
+        plan.hidden = false;
+        renderPlan();
+        plan.classList.remove('plan-enter');
+        if (enter) {
+            void plan.offsetWidth;
+            plan.classList.add('plan-enter');
+            clearTimeout(showFlatPlan.timer);
+            showFlatPlan.timer = setTimeout(() => plan.classList.remove('plan-enter'), 1200);
+        }
+        setStageHeight(plan.offsetHeight || stageWidth() * PLAN_ASPECT);
+        document.getElementById('planBack3d').hidden = false;
+        updatePlanHint();
+    }
+
+    // 立體圖 → 平面圖：把 floor 這層拉出來
+    function extractFloor(floor) {
+        currentFloor = floor;
+        renderFloorTabs([...new Set(rooms.map(r => r.floor))].sort(floorSort));
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (planView !== '3d' || !FLOOR_PLAN_IMAGES[floor] || reduce) { showFlatPlan(planView === '3d'); return; }
+        // 上一段動畫還沒播完：等它結束再接著拉出這一層
+        if (planAnimating) { setTimeout(() => extractFloor(floor), EXTRACT_MS); return; }
+        planAnimating = true;
+        const stack = document.getElementById('floorStack');
+        renderStack(false);
+        stack.querySelectorAll('.stack-layer').forEach(l => l.classList.toggle('picked', l.dataset.floor === floor));
+        void stack.offsetWidth;
+        stack.classList.add('extracting');
+        setStageHeight(stageWidth() * PLAN_ASPECT + 4);
+        setTimeout(() => {
+            planAnimating = false;
+            showFlatPlan(true);
+            stack.classList.remove('extracting');
+        }, EXTRACT_MS);
+    }
+
+    // 平面圖 → 立體圖：這層縮回去，其他樓層飛回來
+    function backToStack() {
+        if (planAnimating || planView === '3d') return;
+        const stack = document.getElementById('floorStack');
+        const plan = document.getElementById('floorPlan');
+        planView = '3d';
+        document.getElementById('planBack3d').hidden = true;
+        updatePlanHint();
+        if (!FLOOR_PLAN_IMAGES[currentFloor] || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            plan.hidden = true;
+            stack.hidden = false;
+            renderStack(true);
+            setStageHeight(stackHeight());
+            return;
+        }
+        planAnimating = true;
+        // 先讓立體圖停在「已拉平」的狀態，和平面圖完全重疊，再放開讓它飛回立體
+        stack.classList.add('no-anim', 'extracting');
+        renderStack(false);
+        stack.querySelectorAll('.stack-layer').forEach(l => l.classList.toggle('picked', l.dataset.floor === currentFloor));
+        stack.hidden = false;
+        plan.hidden = true;
+        void stack.offsetWidth;
+        stack.classList.remove('no-anim');
+        setTimeout(() => {
+            stack.classList.remove('extracting');
+            setStageHeight(stackHeight());
+        }, 20);
+        setTimeout(() => {
+            planAnimating = false;
+            stack.querySelectorAll('.stack-layer.picked').forEach(l => l.classList.remove('picked'));
+        }, EXTRACT_MS + 40);
+    }
+
+    // 第一次有資料時顯示立體圖（含進場動畫）
+    function showStackFirstTime() {
+        if (stackShown) return;
+        stackShown = true;
+        document.getElementById('floorStack').hidden = false;
+        document.getElementById('floorPlan').hidden = true;
+        renderStack(true);
+        setStageHeight(stackHeight());
+        updatePlanHint();
     }
 
     (function initStack() {
         const stack = document.getElementById('floorStack');
         let drag = null;
         stack.addEventListener('pointerdown', e => {
-            if (e.button !== 0 || e.target.closest('.floor-stack-reset')) return;
+            if (e.button !== 0 || planAnimating || e.target.closest('.floor-stack-reset')) return;
             drag = { x: e.clientX, y: e.clientY, rx: stackAngle.rx, rz: stackAngle.rz, moved: false, id: e.pointerId };
         });
         stack.addEventListener('pointermove', e => {
@@ -917,24 +1050,30 @@
             stackAngle.rx = Math.max(15, Math.min(78, drag.rx - dy * 0.25));
             applyStackAngle();
         });
-        const end = e => {
+        stack.addEventListener('pointerup', e => {
             if (!drag || e.pointerId !== drag.id) return;
             const wasDrag = drag.moved;
             drag = null;
             stack.classList.remove('dragging');
             if (!wasDrag) {
                 const layer = document.elementFromPoint(e.clientX, e.clientY)?.closest('.stack-layer');
-                if (layer) openFloorFromStack(layer.dataset.floor);
+                if (layer) extractFloor(layer.dataset.floor);
             }
-        };
-        stack.addEventListener('pointerup', end);
+        });
         stack.addEventListener('pointercancel', () => { drag = null; stack.classList.remove('dragging'); });
         stack.addEventListener('dblclick', e => { if (!e.target.closest('.stack-layer')) resetStackAngle(); });
         stack.addEventListener('keydown', e => {
             const layer = e.target.closest('.stack-layer');
-            if (layer && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFloorFromStack(layer.dataset.floor); }
+            if (layer && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); extractFloor(layer.dataset.floor); }
         });
-        new ResizeObserver(() => { if (planView === '3d') sizeStack(); }).observe(stack);
+        // 視窗大小改變：重新計算立體圖與平面圖的高度
+        new ResizeObserver(() => {
+            sizeStack();
+            if (planView === '2d' && !planAnimating) {
+                const plan = document.getElementById('floorPlan');
+                if (plan.offsetHeight) setStageHeight(plan.offsetHeight);
+            }
+        }).observe(document.getElementById('planStage'));
     })();
 
     // ---------- 平面圖 ----------
@@ -945,35 +1084,37 @@
     }
 
     function switchFloor(f) {
+        // 立體圖模式：把這層拉出來；平面圖模式：直接換樓層（淡入）
+        if (planView === '3d') { extractFloor(f); return; }
         currentFloor = f;
         renderFloorTabs([...new Set(rooms.map(r => r.floor))].sort(floorSort));
-        // 立體圖模式下點樓層：展開回該層平面圖
-        if (planView === '3d') setPlanView('2d');
-        else renderPlan();
+        showFlatPlan(true);
     }
 
     function renderPlan(pin) {
-        // 立體圖模式：只更新立體圖（例如選了別的教室，要移動紅點）
-        if (planView === '3d') { renderStack(false); return; }
+        // 立體圖模式：只更新立體圖（例如篩選後教室數變了）
+        if (planView === '3d') {
+            if (!stackShown) showStackFirstTime();
+            else if (!planAnimating) renderStack(false);
+            return;
+        }
         const plan = document.getElementById('floorPlan');
         const onFloor = rooms.filter(r => r.floor === currentFloor && r.map_x != null && r.map_y != null);
         const image = FLOOR_PLAN_IMAGES[currentFloor];
         plan.classList.toggle('photo', !!image);
-        document.getElementById('planHint').textContent = image
-            ? '點選平面圖上的教室可查看詳細資料。平面圖取自管院各樓層的樓層簡介看板。'
-            : '點選平面圖上的教室可查看詳細資料。此樓層尚無實際平面圖，目前為示意配置。';
+        updatePlanHint();
         plan.innerHTML = `
             ${image
-                ? `<img src="${image}" alt="管理學院 ${escapeHtml(currentFloor)} 平面圖" draggable="false">`
+                ? `<img src="${image}" alt="管理學院 ${escapeHtml(currentFloor)} 平面圖" width="1964" height="928" draggable="false">`
                 : `<div class="plan-zone top"></div>
                    <div class="plan-zone bottom"></div>
                    <div class="plan-corridor">走 廊</div>
                    <div class="plan-core" style="left:1%;">樓梯</div>
                    <div class="plan-core" style="right:1%;">電梯<br>樓梯</div>
                    <div class="plan-label">管理學院 ${escapeHtml(currentFloor ?? '')}（示意圖）</div>`}
-            ${onFloor.map(r => `
+            ${onFloor.map((r, i) => `
                 <div class="marker ${r.room_id === selectedRoomId ? 'selected' : ''} ${r.is_active ? '' : 'inactive'}"
-                     style="left:${r.map_x}%; top:${r.map_y}%;"
+                     style="left:${r.map_x}%; top:${r.map_y}%; --i:${i};"
                      title="${escapeHtml(r.room_name)}（${r.capacity} 人）"
                      onclick="event.stopPropagation(); selectRoom(${r.room_id})">${escapeHtml(r.room_code)}</div>`).join('')}
             ${pin ? `<div class="marker pin" style="left:${pin.x}%; top:${pin.y}%;"><i class="ic ic-map-pin" aria-hidden="true"></i>新位置</div>` : ''}
@@ -985,15 +1126,22 @@
     function selectRoom(id) {
         selectedRoomId = id;
         const room = rooms.find(r => r.room_id === id);
-        if (room && room.floor !== currentFloor) {
+        const floorChanged = room && room.floor !== currentFloor;
+        renderList();
+        if (room && planView === '3d') {
+            // 立體圖：把這間教室所在的樓層拉出來展開成平面圖
+            extractFloor(room.floor);
+        } else if (floorChanged) {
             currentFloor = room.floor;
             renderFloorTabs([...new Set(rooms.map(r => r.floor))].sort(floorSort));
+            showFlatPlan(true);
+        } else {
+            renderPlan();
         }
-        renderList();
-        renderPlan();
         renderDetail();
         if (room && window.innerWidth <= 960) {
-            document.getElementById('detailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            // 手機版：捲到平面圖，讓使用者看到樓層展開
+            document.getElementById('planStage').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     }
 
@@ -1163,12 +1311,12 @@
     function startPicking() {
         const floor = document.getElementById('rFloor').value.trim();
         if (!floor) { alert('請先填寫樓層'); return; }
-        if (planView === '3d') setPlanView('2d');
         picking = true;
         currentFloor = floor;
         closeModal('roomModal');
         renderFloorTabs([...new Set([...rooms.map(r => r.floor), floor])].sort(floorSort));
-        renderPlan();
+        if (planView === '3d') showFlatPlan(false);
+        else renderPlan();
         const plan = document.getElementById('floorPlan');
         plan.classList.add('picking');
         plan.scrollIntoView({ behavior: 'smooth', block: 'center' });
