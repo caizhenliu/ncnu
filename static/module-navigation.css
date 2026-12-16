@@ -215,6 +215,8 @@
 
 .module-menu-panel {
     position: fixed;
+    display: flex;
+    flex-direction: column;
     z-index: 2200;
     top: 0;
     bottom: 0;
@@ -238,6 +240,10 @@
     transform: translateX(0);
     visibility: visible;
     transition: transform 220ms ease, visibility 0s;
+}
+
+#moduleAccountManageLink {
+    margin-top: auto;
 }
 
 .module-menu-top {

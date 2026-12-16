@@ -16,6 +16,7 @@ CREATE TABLE users (
     full_name VARCHAR(50) NOT NULL,                -- 姓名
     email VARCHAR(100) UNIQUE NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'student',   -- 角色: 'admin'(管理員), 'teacher'(老師), 'student'(學生)
+    department VARCHAR(100),                       -- 所屬系所（教師必填）
     account_status VARCHAR(20) NOT NULL DEFAULT 'pending', -- 帳號審核狀態: 'pending'(待審核), 'approved'(已通過), 'rejected'(已退件)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

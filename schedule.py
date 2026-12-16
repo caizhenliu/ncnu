@@ -535,12 +535,17 @@ def _create_course_equipment_requests_table(cur):
 def get_schedule_options():
     with get_db_connection() as conn:
         with conn.cursor() as cur:
+            _run_schema_check_once(
+                cur,
+                "users_department",
+                ["ALTER TABLE users ADD COLUMN IF NOT EXISTS department VARCHAR(100)"],
+            )
             cur.execute("SELECT room_id, room_code, room_name FROM rooms WHERE is_active = TRUE ORDER BY room_code")
             rooms = cur.fetchall()
 
             cur.execute(
                 """
-                SELECT user_id, full_name
+                SELECT user_id, full_name, department
                 FROM users
                 WHERE role = 'teacher' AND account_status = 'approved'
                 ORDER BY user_id
@@ -548,15 +553,36 @@ def get_schedule_options():
             )
             teachers = cur.fetchall()
 
-    information_management_teachers = list(TEACHER_DIRECTORY)
+    departments = list(DEPARTMENTS)
     teachers_by_department = {
         department: (
-            information_management_teachers
+            list(TEACHER_DIRECTORY)
             if department == "資訊管理學系"
-            else DEPARTMENT_TEACHER_DIRECTORY.get(department, [])
+            else list(DEPARTMENT_TEACHER_DIRECTORY.get(department, []))
         )
-        for department in DEPARTMENTS
+        for department in departments
     }
+    known_names = {
+        name
+        for names in teachers_by_department.values()
+        for name in names
+    }
+    for teacher in teachers:
+        name = (teacher.get("full_name") or "").strip()
+        if not name:
+            continue
+        dept = (teacher.get("department") or "").strip()
+        if dept:
+            if dept not in teachers_by_department:
+                teachers_by_department[dept] = []
+                departments.append(dept)
+            if name not in teachers_by_department[dept]:
+                teachers_by_department[dept].append(name)
+            known_names.add(name)
+        elif name not in known_names:
+            teachers_by_department.setdefault("管理學院", []).append(name)
+            known_names.add(name)
+
     return {
         "rooms": rooms,
         "schedule_rooms": [
@@ -564,7 +590,7 @@ def get_schedule_options():
             if room["room_code"] in SCHEDULE_ROOM_CODES
         ],
         "teachers": teachers,
-        "departments": DEPARTMENTS,
+        "departments": departments,
         "teachers_by_department": teachers_by_department,
     }
 

@@ -7,6 +7,7 @@ import schedule
 import rooms
 import bookings
 import announcements
+import lost_found
 
 app = FastAPI(title="1151 軟體工程學期專案 - 管院空間與排課系統")
 
@@ -23,6 +24,7 @@ app.include_router(schedule.router)
 app.include_router(rooms.router)
 app.include_router(bookings.router)
 app.include_router(announcements.router)
+app.include_router(lost_found.router)
 
 # 靜態檔案（360 全景照片等）
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -63,5 +65,19 @@ def serve_account_review_page():
 def serve_announcements_page():
     return FileResponse(
         "announcements.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+@app.get("/account")
+def serve_account_page():
+    return FileResponse(
+        "account.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+@app.get("/lost-found")
+def serve_lost_found_page():
+    return FileResponse(
+        "lost-found.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
     )

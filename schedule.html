@@ -1116,10 +1116,10 @@
             font-weight: 400;
         }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
+    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
     <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
@@ -1220,8 +1220,7 @@
 
             <div class="demo-hint-box">
                 <strong><i class="ic ic-flask" aria-hidden="true"></i>測試帳號（密碼皆為 <code>123456</code>）：</strong><br>
-                • 管理員：<code>admin</code>（審核帳號、指派課程、滑鼠拖曳週課表）<br>
-                • 學生帳號：<code>s113213001</code>（可查詢已確認課表及使用空間／物品預約借用）
+                • 管理員：<code>admin</code>（審核帳號、指派課程、滑鼠拖曳週課表）
             </div>
         </form>
 
@@ -1248,9 +1247,29 @@
             </div>
             <div class="form-group">
                 <label>申請身分</label>
-                <select id="regRole">
+                <select id="regRole" onchange="toggleRegDepartment()">
                     <option value="teacher">授課老師 (teacher)</option>
                     <option value="student">學生 (student)</option>
+                </select>
+            </div>
+            <div class="form-group" id="regDepartmentGroup">
+                <label for="regDepartment">所屬系所</label>
+                <select id="regDepartment" required>
+                    <option value="">請選擇系所</option>
+                    <option value="經濟學系">經濟學系</option>
+                    <option value="國際企業學系">國際企業學系</option>
+                    <option value="資訊管理學系">資訊管理學系</option>
+                    <option value="財務金融學系">財務金融學系</option>
+                    <option value="高階經營管理碩士學位學程">高階經營管理碩士學位學程</option>
+                    <option value="觀光休閒與餐旅管理學系觀光">觀光休閒與餐旅管理學系觀光</option>
+                    <option value="觀光休閒與餐旅管理學系餐旅">觀光休閒與餐旅管理學系餐旅</option>
+                    <option value="兩岸高階主管經營管理境外碩士在職學位學程">兩岸高階主管經營管理境外碩士在職學位學程</option>
+                    <option value="新興產業策略與發展博士學位學程">新興產業策略與發展博士學位學程</option>
+                    <option value="新興產業策略與發展碩士學位學程">新興產業策略與發展碩士學位學程</option>
+                    <option value="區域發展重點產業碩士專班">區域發展重點產業碩士專班</option>
+                    <option value="管理學院學士班">管理學院學士班</option>
+                    <option value="管理學院商業管理及資訊科技創新應用全英語碩士學位學程">管理學院商業管理及資訊科技創新應用全英語碩士學位學程</option>
+                    <option value="管理學院">管理學院</option>
                 </select>
             </div>
             <button type="submit" style="width:100%; margin-top:8px;">送出註冊申請（需待管理員審核）</button>
@@ -2154,6 +2173,17 @@
         }
     }
 
+    function toggleRegDepartment() {
+        const role = document.getElementById('regRole').value;
+        const group = document.getElementById('regDepartmentGroup');
+        const select = document.getElementById('regDepartment');
+        if (!group || !select) return;
+        const isTeacher = role === 'teacher';
+        group.style.display = isTeacher ? '' : 'none';
+        select.required = isTeacher;
+        if (!isTeacher) select.value = '';
+    }
+
     async function handleRegister(e) {
         e.preventDefault();
         const password = document.getElementById('regPassword').value;
@@ -2165,13 +2195,20 @@
             return;
         }
         document.getElementById('regConfirmPassword').setCustomValidity('');
+        const role = document.getElementById('regRole').value;
+        const department = role === 'teacher' ? document.getElementById('regDepartment').value : null;
+        if (role === 'teacher' && !department) {
+            alert('請選擇所屬系所');
+            return;
+        }
         const payload = {
             username: document.getElementById('regUsername').value.trim(),
             password_hash: password,
             confirm_password: confirmPassword,
             full_name: document.getElementById('regFullName').value.trim(),
             email: document.getElementById('regEmail').value.trim(),
-            role: document.getElementById('regRole').value
+            role,
+            department
         };
 
         try {
@@ -2189,6 +2226,7 @@
 
             alert('已送出申請，等待管理員審核通過。');
             document.getElementById('registerForm').reset();
+            toggleRegDepartment();
             switchAuthTab('login');
         } catch (err) {
             alert('無法連線至後端 API，請確認服務已正常部署或啟動！');

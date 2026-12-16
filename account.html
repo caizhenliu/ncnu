@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帳號管理 - 管院空間與排課系統</title>
+    <style>
+        :root {
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
+            --card-bg: #FFFFFF;
+            --border-soft: #E2D9C3;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg-cream);
+            color: var(--text-dark);
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 15px 30px;
+            background: var(--accent-pink);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+
+        header h1 { margin: 0; font-size: 1.25rem; }
+        .user-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: white;
+            color: var(--accent-pink-dark);
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--accent-pink-dark);
+            color: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        button:hover { opacity: 0.88; }
+        button:disabled { cursor: wait; opacity: 0.6; }
+
+        main {
+            max-width: 720px;
+            margin: 32px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            padding: 24px;
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            background: var(--card-bg);
+            box-shadow: 0 4px 12px rgba(74, 59, 50, 0.06);
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--accent-pink);
+            font-size: 1.2rem;
+        }
+
+        .account-form {
+            display: grid;
+            gap: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.95rem;
+            background: #FFFDF9;
+            color: var(--text-dark);
+        }
+
+        .form-group input[readonly] {
+            background: #F4EFE2;
+            color: #76675F;
+            cursor: default;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .form-hint {
+            margin: 0;
+            font-size: 0.85rem;
+            color: #76675F;
+        }
+
+        @media (max-width: 600px) {
+            header { padding: 14px 18px; }
+            header h1 { width: 100%; }
+            main { margin: 20px auto; padding: 0 14px; }
+            .card { padding: 18px; }
+        }
+    </style>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
+    <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/ui-dialog.js?v=20261216-1"></script>
+    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
+    <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
+</head>
+<body>
+    <header>
+        <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
+        <div class="user-bar">
+            <span id="currentUserDisplay"></span>
+            <span class="badge" id="currentRoleBadge"></span>
+            <button type="button" class="btn-secondary" onclick="handleLogout()">登出</button>
+        </div>
+    </header>
+
+    <main id="accountPage" hidden>
+        <section id="profilePanel" class="card" aria-labelledby="profileTitle">
+            <h2 id="profileTitle"><i class="ic ic-user" aria-hidden="true"></i>基本資料設定</h2>
+            <form class="account-form" onsubmit="saveProfile(event)">
+                <div class="form-group">
+                    <label for="accRole">身分</label>
+                    <input id="accRole" type="text" readonly>
+                </div>
+                <div class="form-group" id="accDepartmentGroup" style="display:none;">
+                    <label for="accDepartment">所屬系所</label>
+                    <input id="accDepartment" type="text" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="accUsername">帳號名稱（登入帳號）</label>
+                    <input id="accUsername" type="text" required autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label for="accFullName">姓名（顯示名稱）</label>
+                    <input id="accFullName" type="text" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="accEmail">Email</label>
+                    <input id="accEmail" type="email" readonly>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="saveProfileBtn">儲存變更</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="passwordPanel" class="card" aria-labelledby="passwordTitle">
+            <h2 id="passwordTitle"><i class="ic ic-key" aria-hidden="true"></i>更改密碼</h2>
+            <form class="account-form" onsubmit="changePassword(event)">
+                <p class="form-hint">請先輸入目前使用的密碼，再設定新的登入密碼。</p>
+                <div class="form-group">
+                    <label for="curPassword">目前密碼</label>
+                    <input id="curPassword" type="password" required autocomplete="current-password">
+                </div>
+                <div class="form-group">
+                    <label for="newPassword">新密碼</label>
+                    <input id="newPassword" type="password" required autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="confirmPassword">確認新密碼</label>
+                    <input id="confirmPassword" type="password" required autocomplete="new-password">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="savePasswordBtn">更新密碼</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script src="/static/subtabs.js?v=20261213-icons1"></script>
+    <script>
+        const API_BASE = '/api';
+
+        function getCurrentUser() {
+            try {
+                return JSON.parse(localStorage.getItem('se_user'));
+            } catch {
+                return null;
+            }
+        }
+
+        function getAuthHeaders(includeJsonContentType = false) {
+            const headers = {};
+            const token = localStorage.getItem('se_token');
+            if (token) headers.Authorization = `Bearer ${token}`;
+            if (includeJsonContentType) headers['Content-Type'] = 'application/json';
+            return headers;
+        }
+
+        function formatRole(role) {
+            if (role === 'admin') return '系統管理員';
+            if (role === 'teacher') return '授課老師';
+            return '學生';
+        }
+
+        async function getErrorMessage(response) {
+            try {
+                const error = await response.json();
+                return error.detail || `HTTP ${response.status}`;
+            } catch {
+                return `HTTP ${response.status}`;
+            }
+        }
+
+        function fillProfile(user) {
+            document.getElementById('currentUserDisplay').textContent = `您好，${user.full_name}`;
+            document.getElementById('currentRoleBadge').textContent = formatRole(user.role);
+            document.getElementById('accRole').value = formatRole(user.role);
+            const deptGroup = document.getElementById('accDepartmentGroup');
+            const deptInput = document.getElementById('accDepartment');
+            if (user.department) {
+                deptGroup.style.display = '';
+                deptInput.value = user.department;
+            } else {
+                deptGroup.style.display = 'none';
+                deptInput.value = '';
+            }
+            document.getElementById('accUsername').value = user.username || '';
+            document.getElementById('accFullName').value = user.full_name || '';
+            document.getElementById('accEmail').value = user.email || '';
+        }
+
+        async function loadMyProfile() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/me`, {
+                    headers: getAuthHeaders()
+                });
+                if (response.status === 401) {
+                    localStorage.removeItem('se_user');
+                    localStorage.removeItem('se_token');
+                    window.location.replace('/');
+                    return;
+                }
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const user = await response.json();
+                localStorage.setItem('se_user', JSON.stringify(user));
+                fillProfile(user);
+            } catch (error) {
+                alert(`讀取帳號資料失敗：${error.message}`);
+            }
+        }
+
+        async function saveProfile(event) {
+            event.preventDefault();
+            const payload = {
+                username: document.getElementById('accUsername').value.trim()
+            };
+            if (!payload.username) {
+                alert('帳號名稱不可為空');
+                return;
+            }
+            const btn = document.getElementById('saveProfileBtn');
+            btn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/auth/me`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const res = await response.json();
+                if (res.user) {
+                    localStorage.setItem('se_user', JSON.stringify(res.user));
+                    fillProfile(res.user);
+                }
+                if (res.token) {
+                    localStorage.setItem('se_token', res.token);
+                }
+                alert(res.message || '帳號資料已更新');
+            } catch (error) {
+                alert(`更新失敗：${error.message}`);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function changePassword(event) {
+            event.preventDefault();
+            const currentPassword = document.getElementById('curPassword').value;
+            const newPassword = document.getElementById('newPassword').value.trim();
+            const confirmPassword = document.getElementById('confirmPassword').value.trim();
+            if (!currentPassword || !newPassword) {
+                alert('請輸入目前密碼與新密碼');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                alert('兩次輸入的新密碼不一致');
+                return;
+            }
+            const btn = document.getElementById('savePasswordBtn');
+            btn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/auth/me/password`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({
+                        current_password: currentPassword,
+                        new_password: newPassword,
+                        confirm_password: confirmPassword
+                    })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const res = await response.json();
+                document.getElementById('curPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+                alert(res.message || '密碼已更新');
+            } catch (error) {
+                alert(`更改密碼失敗：${error.message}`);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function handleLogout() {
+            const token = localStorage.getItem('se_token');
+            if (token) {
+                try {
+                    await fetch(`${API_BASE}/auth/logout`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                } catch (error) {
+                    console.error('登出失敗：', error);
+                }
+            }
+            localStorage.removeItem('se_user');
+            localStorage.removeItem('se_token');
+            window.location.replace('/');
+        }
+
+        const currentUser = getCurrentUser();
+        if (!currentUser || !localStorage.getItem('se_token')) {
+            window.location.replace('/');
+        } else {
+            fillProfile(currentUser);
+            const page = document.getElementById('accountPage');
+            page.hidden = false;
+            if (window.SubTabs) {
+                SubTabs.create(page, [
+                    { id: 'profile', icon: 'user', label: '基本資料', panels: [document.getElementById('profilePanel')] },
+                    { id: 'password', icon: 'key', label: '更改密碼', panels: [document.getElementById('passwordPanel')] }
+                ], {
+                    key: 'account-self-tabs',
+                    label: '帳號管理分頁'
+                });
+            }
+            loadMyProfile();
+        }
+    </script>
+</body>
+</html>
