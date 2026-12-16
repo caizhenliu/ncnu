@@ -273,6 +273,61 @@
             vertical-align: middle;
         }
 
+        /* 借用紀錄搜尋與篩選列 */
+        .record-search-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            background: #FCFBF7;
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+        }
+        .record-search-bar input[type="text"] {
+            flex: 2;
+            min-width: 190px;
+            padding: 7px 11px;
+            border: 1px solid #D8CFC0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            background: #FFF;
+        }
+        .record-search-bar input[type="date"],
+        .record-search-bar select {
+            flex: 1;
+            min-width: 135px;
+            padding: 7px 10px;
+            border: 1px solid #D8CFC0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            background: #FFF;
+            color: var(--text-dark);
+        }
+        .record-search-clear {
+            padding: 7px 12px;
+            border-radius: 8px;
+            background: #EFEAE0;
+            color: var(--text-dark);
+            font-size: 0.85rem;
+            font-weight: bold;
+            border: 1px solid #D8CFC0;
+            cursor: pointer;
+        }
+        .record-search-clear:hover {
+            background: #E2D9C3;
+            opacity: 1;
+        }
+        .record-search-count {
+            width: 100%;
+            font-size: 0.82rem;
+            color: var(--text-soft);
+            margin-top: 2px;
+        }
+
         .record-list { display: flex; flex-direction: column; gap: 12px; }
         .record-card {
             border: 1px solid #EEE;
@@ -387,7 +442,6 @@
             gap: 8px;
             margin-top: 16px;
         }
-        /* 快速跳到之後的週次 */
         .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 14px; }
         .week-jump-label { font-size: 0.85rem; font-weight: bold; color: var(--text-soft); margin-right: 2px; }
         button.week-jump-chip {
@@ -398,7 +452,7 @@
         .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: var(--text-soft); }
         .week-jump-date input { padding: 5px 8px; border: 1px solid var(--border-soft); border-radius: 8px; font-family: inherit; color: var(--text-dark); }
 
-        /* 自訂質感提示視窗（取代瀏覽器原生 alert） */
+        /* 自訂質感提示視窗 */
         .notice-modal {
             display: none;
             position: fixed;
@@ -411,9 +465,7 @@
             backdrop-filter: blur(4px);
             -webkit-backdrop-filter: blur(4px);
         }
-        .notice-modal.is-open {
-            display: flex;
-        }
+        .notice-modal.is-open { display: flex; }
         .notice-dialog {
             width: min(440px, 100%);
             background: #FCFBF7;
@@ -463,7 +515,6 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
-    <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
     <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
     <link rel="stylesheet" href="/static/theme.css?v=20261213-forgot1">
@@ -681,6 +732,24 @@
                     <div class="filter-tab" onclick="setRecordFilter('returned', this)">已歸還</div>
                 </div>
             </h2>
+            <div class="record-search-bar">
+                <input type="text"
+                       id="recordKeywordInput"
+                       placeholder="🔍 搜尋教室、申請人、物品或借用事由..."
+                       oninput="renderRecords()">
+                <input type="date"
+                       id="recordDateInput"
+                       title="依借用日期篩選"
+                       onchange="renderRecords()">
+                <select id="recordTypeSelect" onchange="renderRecords()">
+                    <option value="all">全部借用類型</option>
+                    <option value="space">僅教室／空間預約</option>
+                    <option value="items">僅純物品借用</option>
+                    <option value="course_item">固定課程物品申請</option>
+                </select>
+                <button type="button" class="record-search-clear" onclick="resetRecordSearch()">清除條件</button>
+                <div class="record-search-count" id="recordSearchCount"></div>
+            </div>
             <div class="record-list" id="recordList">
                 <div style="text-align:center;color:#888;padding:20px;">載入中…</div>
             </div>
@@ -770,7 +839,8 @@
         </form>
     </section>
 </div>
-<!-- 質感通知彈跳視窗（取代原生 alert） -->
+
+<!-- 質感通知彈跳視窗 -->
 <div id="noticeModal" class="notice-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
     <div class="notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeModalTitle" aria-describedby="noticeModalMessage" onclick="event.stopPropagation()">
         <h3 id="noticeModalTitle" class="notice-title">系統提示</h3>
@@ -1018,7 +1088,7 @@
 
     function renderBorrowItems(itemsStock) {
         const prevState = new Map();
-        document.querySelectorAll('.item-row').forEach(row => {
+        document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
             const cb = row.querySelector('input[name="borrowItem"]');
             const qty = row.querySelector('.item-qty-input');
             if (cb) prevState.set(cb.value, { checked: cb.checked, qty: qty ? Number(qty.value) : 1 });
@@ -1240,7 +1310,7 @@
                     if (info.event.extendedProps.isOwnCourse) {
                         info.el.title = '點擊申請此課程的借用物品';
                     } else if (info.event.extendedProps.eventType === 'booking') {
-                        info.el.title = '點擊檢視借用詳情、修改時段或刪除預約';
+                        info.el.title = '點擊檢視借用詳情';
                     }
                 },
                 eventClick: info => {
@@ -1261,7 +1331,7 @@
         }
     }
 
-   function parseClientItemQty(rawItem) {
+    function parseClientItemQty(rawItem) {
         const text = String(rawItem || '').trim();
         const m = text.match(/^(.+?)\s*[xX×*]\s*(\d+)$/);
         if (m) {
@@ -1286,7 +1356,6 @@
 
         container.innerHTML = itemsStock.map(item => {
             const prev = currentMap.get(item.name);
-            // 若是本筆預約原本就有借用的數量，最大上限需加回自己原本佔用的數量
             const ownReserved = initialSelectedMap ? (initialSelectedMap.get(item.name) || 0) : 0;
             const effectiveMax = item.available + ownReserved;
             const isOutOfStock = effectiveMax <= 0 && !prev?.checked;
@@ -1341,7 +1410,15 @@
         }
     }
 
-async function openBookingDetailModal(props) {
+    function closeBookingDetailModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('bookingDetailModal');
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    async function openBookingDetailModal(props) {
         const user = getUser();
         const isAdmin = user?.role === 'admin';
         const isOwner = Number(props.userId) === Number(user?.user_id);
@@ -1367,12 +1444,10 @@ async function openBookingDetailModal(props) {
 
         if (isAdmin) {
             if (props.reviewStatus === 'pending') {
-                // 管理員檢視「待審核」：只顯示拒絕理由輸入框、拒絕申請、通過審核、關閉
                 adminReviewSection.classList.remove('hidden');
                 bookingEditForm.classList.add('hidden');
                 document.getElementById('modalReviewComment').value = '';
             } else {
-                // 管理員檢視「已通過審核」：只顯示詳情與關閉按鈕
                 adminReviewSection.classList.add('hidden');
                 bookingEditForm.classList.remove('hidden');
                 bookingEditFields.classList.add('hidden');
@@ -1380,7 +1455,6 @@ async function openBookingDetailModal(props) {
                 document.getElementById('deleteBookingDetailBtn').classList.add('hidden');
             }
         } else {
-            // 一般申請人視角
             adminReviewSection.classList.add('hidden');
             bookingEditForm.classList.remove('hidden');
             bookingEditFields.classList.remove('hidden');
@@ -1448,34 +1522,6 @@ async function openBookingDetailModal(props) {
                 status === 'approved' ? '已通過該筆預約審核！' : '已拒絕該筆預約申請！',
                 res.message || '審核完成'
             );
-            await loadWeeklyCalendar();
-            await loadRecords();
-            await refreshItemStock();
-        } catch (err) {
-            showNotice(err.message);
-        } finally {
-            approveBtn.disabled = false;
-            rejectBtn.disabled = false;
-        }
-    }
-
-    async function reviewBookingFromModal(status) {
-        const bookingId = document.getElementById('editBookingId').value;
-        if (!bookingId) return;
-        const comment = document.getElementById('modalReviewComment').value.trim();
-
-        const approveBtn = document.getElementById('modalApproveBtn');
-        const rejectBtn = document.getElementById('modalRejectBtn');
-        approveBtn.disabled = true;
-        rejectBtn.disabled = true;
-
-        try {
-            const res = await api(`/bookings/${bookingId}/review?booking_type=space`, {
-                method: 'PUT',
-                body: JSON.stringify({ review_status: status, review_comment: comment })
-            });
-            closeBookingDetailModal();
-            showNotice(res.message || (status === 'approved' ? '已通過該筆預約申請' : '已退件該筆預約申請'), '審核完成');
             await loadWeeklyCalendar();
             await loadRecords();
             await refreshItemStock();
@@ -1605,14 +1651,12 @@ async function openBookingDetailModal(props) {
         document.getElementById('courseBorrowPurpose').focus();
     }
 
-function closeBookingDetailModal(event) {
+    function closeCourseBorrowModal(event) {
         if (event && event.target !== event.currentTarget) return;
-        const modal = document.getElementById('bookingDetailModal');
-        if (!modal) return;
+        const modal = document.getElementById('courseBorrowModal');
         modal.classList.remove('is-open');
         modal.setAttribute('aria-hidden', 'true');
     }
-    
 
     async function submitCourseBorrowRequest(event) {
         event.preventDefault();
@@ -1658,7 +1702,7 @@ function closeBookingDetailModal(event) {
 
         try {
             const checked = [];
-            document.querySelectorAll('.item-row').forEach(row => {
+            document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
                 const cb = row.querySelector('input[name="borrowItem"]');
                 const qtyInput = row.querySelector('.item-qty-input');
                 if (cb && cb.checked) {
@@ -1716,21 +1760,68 @@ function closeBookingDetailModal(event) {
         renderRecords();
     }
 
+    function resetRecordSearch() {
+        const kw = document.getElementById('recordKeywordInput');
+        const dt = document.getElementById('recordDateInput');
+        const tp = document.getElementById('recordTypeSelect');
+        if (kw) kw.value = '';
+        if (dt) dt.value = '';
+        if (tp) tp.value = 'all';
+        renderRecords();
+    }
+
     function renderRecords() {
         const user = getUser();
         const isAdmin = user?.role === 'admin';
+
+        const keyword = (document.getElementById('recordKeywordInput')?.value || '').trim().toLowerCase();
+        const targetDate = document.getElementById('recordDateInput')?.value || '';
+        const targetType = document.getElementById('recordTypeSelect')?.value || 'all';
+
         const filtered = allRecords.filter(r => {
-            if (currentFilter === 'all') return true;
-            if (currentFilter === 'pending') return r.review_status === 'pending';
-            if (currentFilter === 'approved') return r.review_status === 'approved';
-            if (currentFilter === 'picked_up') return r.pickup_status === 'picked_up';
-            if (currentFilter === 'returned') return r.pickup_status === 'returned';
+            if (currentFilter === 'pending' && r.review_status !== 'pending') return false;
+            if (currentFilter === 'approved' && r.review_status !== 'approved') return false;
+            if (currentFilter === 'picked_up' && r.pickup_status !== 'picked_up') return false;
+            if (currentFilter === 'returned' && r.pickup_status !== 'returned') return false;
+
+            if (targetDate && r.booking_date !== targetDate) return false;
+
+            if (targetType === 'course_item' && r.booking_type !== 'course_item') return false;
+            if (targetType === 'space' && (r.booking_type === 'course_item' || !r.room_id)) return false;
+            if (targetType === 'items' && (r.booking_type === 'course_item' || r.room_id)) return false;
+
+            if (keyword) {
+                const searchableText = [
+                    r.room_code,
+                    r.room_name,
+                    r.borrower_name,
+                    r.purpose,
+                    r.course_name,
+                    r.review_comment,
+                    r.booking_date,
+                    ...(r.borrowed_items || [])
+                ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+
+                if (!searchableText.includes(keyword)) return false;
+            }
+
             return true;
         });
 
+        const countEl = document.getElementById('recordSearchCount');
+        if (countEl) {
+            const hasSearchCondition = Boolean(keyword || targetDate || targetType !== 'all' || currentFilter !== 'all');
+            countEl.textContent = hasSearchCondition
+                ? `共篩選出 ${filtered.length} 筆符合的紀錄（總計 ${allRecords.length} 筆）`
+                : `共 ${allRecords.length} 筆借用紀錄`;
+        }
+
         const list = document.getElementById('recordList');
         if (!filtered.length) {
-            list.innerHTML = '<div style="text-align:center;color:#888;padding:24px;">目前沒有符合條件的借用紀錄</div>';
+            list.innerHTML = '<div style="text-align:center;color:#888;padding:24px;">目前沒有符合查詢條件的借用紀錄</div>';
             return;
         }
 
@@ -1814,12 +1905,7 @@ function closeBookingDetailModal(event) {
     }
 
     async function deleteBooking(id, type = 'space') {
-        const confirmed = await showUiConfirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。', {
-            title: '確認取消預約',
-            confirmText: '確認刪除',
-            danger: true
-        });
-        if (!confirmed) return;
+        if (!confirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。')) return;
         try {
             const res = await api(`/bookings/${id}?booking_type=${encodeURIComponent(type)}`, { method: 'DELETE' });
             showNotice(res.message, '已取消預約');

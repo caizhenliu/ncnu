@@ -524,6 +524,7 @@ def update_booking_time(
     data: BookingTimeUpdate,
     current_user: dict = Depends(get_current_user),
 ):
+    
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
 
@@ -549,6 +550,7 @@ def update_booking_time(
                 raise HTTPException(status_code=403, detail="權限不足：只能修改自己的預約借用內容")
             if booking["pickup_status"] in ("picked_up", "returned"):
                 raise HTTPException(status_code=400, detail="無法修改：該筆預約物品已領用或已歸還，無法修改")
+            
 
             target_items = (
                 normalize_borrowed_items(data.borrowed_items)
