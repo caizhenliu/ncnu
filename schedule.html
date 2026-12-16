@@ -591,11 +591,17 @@
         .student-home-chips {
             display: flex;
             flex-wrap: wrap;
+            align-items: center;
             gap: 8px;
             margin-top: 12px;
         }
         .student-home-chips a,
         .student-home-chips button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+            line-height: 1.4;
             font: inherit;
             font-size: 0.88rem;
             padding: 5px 14px;
@@ -606,6 +612,7 @@
             text-decoration: none;
             cursor: pointer;
             font-weight: 500;
+            box-shadow: none;
         }
         .student-home-chips a:hover,
         .student-home-chips button:hover,
@@ -655,6 +662,7 @@
             display: flex;
             gap: 16px;
             align-items: center;
+            justify-content: flex-start;
             padding: 16px 18px;
             border-radius: 14px;
             background: var(--theme-cream, #EDE6D3);
@@ -920,12 +928,16 @@
             color: var(--theme-coffee, #735D4C);
             background: none;
             border: 0;
+            border-radius: 0;
+            min-height: 0;
             padding: 0;
+            box-shadow: none;
             cursor: pointer;
             text-decoration: none;
         }
         .teacher-work-panel-head a:hover,
         .teacher-work-panel-head button:hover {
+            background: none;
             text-decoration: underline;
             box-shadow: none;
             transform: none;
@@ -1032,6 +1044,10 @@
         .teacher-todo-dot.is-orange { background: #D9822B; }
         .teacher-todo-dot.is-green { background: #2E8B57; }
         .teacher-todo-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
             font: inherit;
             font-size: 0.84rem;
             font-weight: 700;
@@ -1040,6 +1056,7 @@
             border: 0;
             padding: 4px 6px;
             border-radius: 6px;
+            box-shadow: none;
             cursor: pointer;
             text-decoration: none;
         }
@@ -1056,6 +1073,7 @@
             box-sizing: border-box;
             display: flex;
             align-items: center;
+            justify-content: flex-start;
             gap: 14px;
             padding: 13px 16px;
             border-radius: 12px;
@@ -1103,7 +1121,7 @@
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
     <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -2094,6 +2112,10 @@
         document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
         document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
         document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    }
+
+    if (new URLSearchParams(window.location.search).get('tab') === 'register') {
+        switchAuthTab('register');
     }
 
     async function handleLogin(e) {
@@ -4637,10 +4659,7 @@
         const modal = document.getElementById('adminCourseModal');
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
-        const focusTarget = course.schedule_status === 'assigned'
-            ? document.getElementById('adminCourseDeleteButton')
-            : modal.querySelector('.btn-edit');
-        focusTarget.focus();
+        document.getElementById('adminCourseEditButton').focus();
     }
 
     function renderAdminCourseSummary(course) {
@@ -4659,18 +4678,17 @@
         document.getElementById('adminCourseDescription').textContent =
             course.schedule_status === 'requested'
                 ? '可修改課程內容，或確認排課。'
-                : '此課程已指派，管理員可刪除。';
+                : '此課程已指派，管理員可修改或刪除。';
         document.getElementById('adminCourseConfirmButton').style.display =
             course.schedule_status === 'requested' ? '' : 'none';
-        document.getElementById('adminCourseEditButton').style.display =
-            course.schedule_status === 'assigned' ? 'none' : '';
+        document.getElementById('adminCourseEditButton').style.display = '';
         document.getElementById('adminCourseDeleteButton').style.display = '';
     }
 
     function beginAdminCourseEdit() {
         if (adminCourseModalCourseId === null) return;
         const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
-        if (!course || course.schedule_status === 'assigned') return;
+        if (!course) return;
 
         document.getElementById('adminCourseName').value = course.course_name;
         const teacherSelect = document.getElementById('adminCourseTeacher');
@@ -4802,8 +4820,8 @@
 
         const courseId = adminCourseModalCourseId;
         const course = dbCourses.find(item => item.course_id === courseId);
-        if (!course || course.schedule_status === 'assigned') {
-            alert('已指派課程僅供查看，無法修改。');
+        if (!course) {
+            alert('找不到該筆課程資料。');
             return;
         }
         const payload = {

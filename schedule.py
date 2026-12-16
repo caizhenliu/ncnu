@@ -1083,6 +1083,10 @@ def update_course(
                 values
             )
             updated = cur.fetchone()
+            content_changed = (
+                schedule_changed
+                or fields.get("course_name", course["course_name"]) != course["course_name"]
+            )
             if (
                 current_user["role"] == "admin"
                 and teacher_id is not None
@@ -1090,6 +1094,7 @@ def update_course(
                 and (
                     course["schedule_status"] != "assigned"
                     or teacher_id != course["teacher_id"]
+                    or content_changed
                 )
             ):
                 create_schedule_notification(

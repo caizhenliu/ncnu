@@ -463,6 +463,7 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
     <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
     <link rel="stylesheet" href="/static/theme.css?v=20261213-forgot1">
@@ -1813,7 +1814,12 @@ function closeBookingDetailModal(event) {
     }
 
     async function deleteBooking(id, type = 'space') {
-        if (!confirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。')) return;
+        const confirmed = await showUiConfirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。', {
+            title: '確認取消預約',
+            confirmText: '確認刪除',
+            danger: true
+        });
+        if (!confirmed) return;
         try {
             const res = await api(`/bookings/${id}?booking_type=${encodeURIComponent(type)}`, { method: 'DELETE' });
             showNotice(res.message, '已取消預約');
