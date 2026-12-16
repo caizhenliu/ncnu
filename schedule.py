@@ -123,7 +123,6 @@ DEPARTMENTS = [
     "區域發展重點產業碩士專班",
     "管理學院學士班",
     "管理學院商業管理及資訊科技創新應用全英語碩士學位學程",
-    "管理學院",
 ]
 
 SCHEDULE_ROOM_CODES = {
@@ -591,15 +590,12 @@ def get_schedule_options():
         if not name:
             continue
         dept = (teacher.get("department") or "").strip()
-        if dept:
+        if dept and dept != "管理學院":
             if dept not in teachers_by_department:
                 teachers_by_department[dept] = []
                 departments.append(dept)
             if name not in teachers_by_department[dept]:
                 teachers_by_department[dept].append(name)
-            known_names.add(name)
-        elif name not in known_names:
-            teachers_by_department.setdefault("管理學院", []).append(name)
             known_names.add(name)
 
     return {

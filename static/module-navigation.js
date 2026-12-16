@@ -174,6 +174,7 @@
 
     let scheduleModuleLink = null;
     let scheduleModuleLabel = null;
+    let scheduleModuleIcon = null;
     for (const module of modules) {
         const link = document.createElement('a');
         link.className = 'module-menu-link';
@@ -187,6 +188,7 @@
         if (module.href === '/') {
             scheduleModuleLink = link;
             scheduleModuleLabel = label;
+            scheduleModuleIcon = icon;
             link.addEventListener('click', event => {
                 const role = getCurrentUser()?.role;
                 if (
@@ -403,6 +405,11 @@
         }
         if (scheduleModuleLabel) {
             scheduleModuleLabel.textContent = isStudent ? '課表查詢' : '學期課程排課';
+        }
+        if (scheduleModuleIcon) {
+            scheduleModuleIcon.innerHTML = isStudent
+                ? '<i class="ic ic-search ic-only"></i>'
+                : '<i class="ic ic-calendar ic-only"></i>';
         }
         scheduleQueryLink.style.display = isTeacher ? 'flex' : 'none';
         studentPlannerLink.style.display = isStudent ? 'flex' : 'none';

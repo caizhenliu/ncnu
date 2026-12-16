@@ -688,7 +688,6 @@
                     <option value="區域發展重點產業碩士專班">區域發展重點產業碩士專班</option>
                     <option value="管理學院學士班">管理學院學士班</option>
                     <option value="管理學院商業管理及資訊科技創新應用全英語碩士學位學程">管理學院商業管理及資訊科技創新應用全英語碩士學位學程</option>
-                    <option value="管理學院">管理學院</option>
                 </select>
             </div>
             <button type="submit" style="width:100%;">送出註冊申請（需待管理員審核）</button>
@@ -833,7 +832,7 @@
             <div class="record-search-bar">
                 <input type="text"
                        id="recordKeywordInput"
-                       placeholder="🔍 搜尋教室、申請人、物品或借用事由..."
+                       placeholder="搜尋教室、申請人、物品或借用事由..."
                        oninput="renderRecords()">
                 <input type="date"
                        id="recordDateInput"
@@ -1340,6 +1339,13 @@
             ).join('');
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const preselectRoomId = urlParams.get('room') || urlParams.get('room_id');
+            if (preselectRoomId && rooms.some(r => String(r.room_id) === String(preselectRoomId))) {
+                document.getElementById('bRoomId').value = String(preselectRoomId);
+                document.getElementById('calRoomSelect').value = String(preselectRoomId);
+            }
 
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
@@ -2048,21 +2054,21 @@
 
         list.innerHTML = filtered.map(r => {
             const typeBadge = r.booking_type === 'course_item'
-                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">🎓 固定課程物品</span>'
+                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">固定課程物品</span>'
                 : '';
 
             const reviewBadge = r.review_status === 'approved'
-                ? '<span class="tag tag-approved">✔ 已通過</span>'
+                ? '<span class="tag tag-approved">已通過</span>'
                 : r.review_status === 'rejected'
-                ? '<span class="tag tag-rejected">✖ 已退件</span>'
-                : '<span class="tag tag-pending">⏳ 待審核</span>';
+                ? '<span class="tag tag-rejected">已退件</span>'
+                : '<span class="tag tag-pending">待審核</span>';
 
             let pickupBadge = '';
             if (r.review_status === 'approved') {
                 if (r.pickup_status === 'picked_up') {
-                    pickupBadge = `<span class="tag tag-picked">🔑 借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
+                    pickupBadge = `<span class="tag tag-picked">借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
                 } else if (r.pickup_status === 'returned') {
-                    pickupBadge = `<span class="tag tag-returned">✅ 已歸還（${escapeHtml(r.returned_at)}）</span>`;
+                    pickupBadge = `<span class="tag tag-returned">已歸還（${escapeHtml(r.returned_at)}）</span>`;
                 } else {
                     pickupBadge = '<span class="tag" style="background:#EEE;color:#555;">尚未領用鑰匙/物品</span>';
                 }
@@ -2070,7 +2076,7 @@
 
             const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
             const deleteBtnHtml = canDelete
-                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">🗑 取消預約</button>`
+                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">取消預約</button>`
                 : '';
 
             const itemsStr = (r.borrowed_items && r.borrowed_items.length)
@@ -2090,13 +2096,13 @@
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">領用管理：</span>
-                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">🔑 註記借出（領用鑰匙/物品）</button>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">註記借出（領用鑰匙/物品）</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
-                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">✅ 確認註記歸還</button>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">確認註記歸還</button>
                         </div>`;
                 }
             }
@@ -2105,7 +2111,7 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '借物品 ｜ '}${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}
@@ -2115,9 +2121,9 @@
                         </div>
                     </div>
                     <div class="record-meta">
-                        <div>👤 申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 📝 事由：${escapeHtml(r.purpose)}</div>
-                        <div>🎒 借用物品：<strong>${itemsStr}</strong></div>
-                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">💬 審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
+                        <div>申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 事由：${escapeHtml(r.purpose)}</div>
+                        <div>借用物品：<strong>${itemsStr}</strong></div>
+                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
                     </div>
                     ${adminControls}
                 </div>

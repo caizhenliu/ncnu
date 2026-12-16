@@ -1269,7 +1269,6 @@
                     <option value="區域發展重點產業碩士專班">區域發展重點產業碩士專班</option>
                     <option value="管理學院學士班">管理學院學士班</option>
                     <option value="管理學院商業管理及資訊科技創新應用全英語碩士學位學程">管理學院商業管理及資訊科技創新應用全英語碩士學位學程</option>
-                    <option value="管理學院">管理學院</option>
                 </select>
             </div>
             <button type="submit" style="width:100%; margin-top:8px;">送出註冊申請（需待管理員審核）</button>
@@ -3739,6 +3738,12 @@
             document.getElementById('scheduleDepartmentFilterTarget').value = '';
             document.getElementById('scheduleTeacherFilterTarget').value = '';
             document.getElementById('scheduleDayFilterTarget').value = 'all';
+            if (document.getElementById('calendarFilterType')) {
+                document.getElementById('calendarFilterType').value = 'room';
+                document.getElementById('calendarRoomFilterTarget').value = 'all';
+                document.getElementById('calendarDepartmentFilterTarget').value = '';
+                document.getElementById('calendarTeacherFilterTarget').value = '';
+            }
             updateScheduleFilterTargets();
         }
     }
@@ -3770,6 +3775,12 @@
             [0, 1, 2, 3].forEach(index => {
                 if (legendItems[index]) legendItems[index].style.display = 'none';
             });
+            if (document.getElementById('calendarFilterType')) {
+                document.getElementById('calendarFilterType').value = 'room';
+                document.getElementById('calendarRoomFilterTarget').value = 'all';
+                document.getElementById('calendarDepartmentFilterTarget').value = '';
+                document.getElementById('calendarTeacherFilterTarget').value = '';
+            }
             updateScheduleFilterTargets();
         } else {
             document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
