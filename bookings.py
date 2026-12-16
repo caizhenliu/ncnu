@@ -1,5 +1,5 @@
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -7,6 +7,14 @@ from database import get_db_connection
 from sessions import get_session
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings 空間/物品預約借用模組"])
+
+TAIWAN_TZ = timezone(timedelta(hours=8))
+
+
+def now_taiwan() -> datetime:
+    """取得台灣時區 (UTC+8) 的無時區 naive datetime，確保寫入 TIMESTAMP 欄位時為台灣本地時間"""
+    return datetime.now(TAIWAN_TZ).replace(tzinfo=None)
+
 
 DEFAULT_ITEM_INVENTORY = {
     "鑰匙": 5,
@@ -494,9 +502,9 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                 """
                 INSERT INTO bookings (
                     room_id, user_id, booking_date, start_time, end_time,
-                    borrowed_items, purpose, review_status, pickup_status
+                    borrowed_items, purpose, review_status, pickup_status, created_at
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', 'not_picked')
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', 'not_picked', %s)
                 RETURNING booking_id
                 """,
                 (
@@ -507,6 +515,7 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                     data.end_time,
                     items,
                     data.purpose.strip(),
+                    now_taiwan(),
                 ),
             )
             new_booking = cur.fetchone()
@@ -524,7 +533,6 @@ def update_booking_time(
     data: BookingTimeUpdate,
     current_user: dict = Depends(get_current_user),
 ):
-    
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
 
@@ -550,7 +558,6 @@ def update_booking_time(
                 raise HTTPException(status_code=403, detail="權限不足：只能修改自己的預約借用內容")
             if booking["pickup_status"] in ("picked_up", "returned"):
                 raise HTTPException(status_code=400, detail="無法修改：該筆預約物品已領用或已歸還，無法修改")
-            
 
             target_items = (
                 normalize_borrowed_items(data.borrowed_items)
@@ -633,6 +640,8 @@ def review_booking(
     if data.review_status not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="審核狀態僅限 approved 或 rejected")
 
+    tw_now = now_taiwan()
+
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             if booking_type == "course_item":
@@ -643,12 +652,17 @@ def review_booking(
                     SET review_status = %s,
                         review_comment = %s,
                         reviewed_by = %s,
-                        reviewed_at = CURRENT_TIMESTAMP
+                        reviewed_at = %s
                     WHERE request_id = %s
                     RETURNING request_id
                     """,
-                    (data.review_status, (data.review_comment or "").strip() or None,
-                     current_user["user_id"], booking_id),
+                    (
+                        data.review_status,
+                        (data.review_comment or "").strip() or None,
+                        current_user["user_id"],
+                        tw_now,
+                        booking_id,
+                    ),
                 )
                 updated = cur.fetchone()
                 conn.commit()
@@ -708,6 +722,8 @@ def update_pickup_status(
     if data.pickup_status not in ("picked_up", "returned"):
         raise HTTPException(status_code=400, detail="領用狀態僅限 picked_up 或 returned")
 
+    tw_now = now_taiwan()
+
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             if booking_type == "course_item":
@@ -726,15 +742,15 @@ def update_pickup_status(
                     if booking["pickup_status"] != "not_picked":
                         raise HTTPException(status_code=400, detail="此申請已登記領用過了")
                     cur.execute(
-                        "UPDATE schedule_equipment_requests SET pickup_status = 'picked_up', picked_up_at = CURRENT_TIMESTAMP WHERE request_id = %s",
-                        (booking_id,),
+                        "UPDATE schedule_equipment_requests SET pickup_status = 'picked_up', picked_up_at = %s WHERE request_id = %s",
+                        (tw_now, booking_id),
                     )
                 else:
                     if booking["pickup_status"] != "picked_up":
                         raise HTTPException(status_code=400, detail="必須先登記「領用借出」後才能註記歸還")
                     cur.execute(
-                        "UPDATE schedule_equipment_requests SET pickup_status = 'returned', returned_at = CURRENT_TIMESTAMP WHERE request_id = %s",
-                        (booking_id,),
+                        "UPDATE schedule_equipment_requests SET pickup_status = 'returned', returned_at = %s WHERE request_id = %s",
+                        (tw_now, booking_id),
                     )
                 conn.commit()
                 return {"message": "領用/歸還狀態已更新", "booking_id": booking_id}
@@ -755,10 +771,10 @@ def update_pickup_status(
                 cur.execute(
                     """
                     UPDATE bookings
-                    SET pickup_status = 'picked_up', picked_up_at = CURRENT_TIMESTAMP
+                    SET pickup_status = 'picked_up', picked_up_at = %s
                     WHERE booking_id = %s
                     """,
-                    (booking_id,),
+                    (tw_now, booking_id),
                 )
             else:
                 if booking["pickup_status"] != "picked_up":
@@ -766,10 +782,10 @@ def update_pickup_status(
                 cur.execute(
                     """
                     UPDATE bookings
-                    SET pickup_status = 'returned', returned_at = CURRENT_TIMESTAMP
+                    SET pickup_status = 'returned', returned_at = %s
                     WHERE booking_id = %s
                     """,
-                    (booking_id,),
+                    (tw_now, booking_id),
                 )
             conn.commit()
 
