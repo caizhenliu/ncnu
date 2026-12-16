@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -110,6 +111,13 @@ def create_lost_found(
 
     if not item_name:
         raise HTTPException(status_code=400, detail="請輸入拾獲物品名稱")
+    if found_date:
+        try:
+            parsed_date = date.fromisoformat(found_date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="拾獲日期格式不正確")
+        if parsed_date > date.today():
+            raise HTTPException(status_code=400, detail="拾獲日期不可晚於今日")
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:

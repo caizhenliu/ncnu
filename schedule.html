@@ -3440,7 +3440,7 @@
                 ? activeScheduleFilter.value
                 : '');
         const deptTeachers = dbTeachersByDepartment[deptSelect.value] || [];
-        teacherSelect.innerHTML = '<option value="">請選擇教師</option>' +
+        teacherSelect.innerHTML = `<option value="">${deptSelect.value ? '全部教師' : '請選擇教師'}</option>` +
             deptTeachers.map(name => `<option value="${name}">${name}</option>`).join('');
         teacherSelect.disabled = !deptSelect.value;
         teacherSelect.value = selectedTeacher;
@@ -3463,8 +3463,7 @@
     function onCalendarDepartmentFilterChange() {
         document.getElementById('calendarTeacherFilterTarget').value = '';
         syncCalendarInlineFilterTargets();
-        activeScheduleFilter = null;
-        renderScheduleView(dbCourses, getCurrentUser());
+        applyCalendarInlineFilter();
     }
 
     function applyCalendarInlineFilter() {
@@ -3480,8 +3479,8 @@
         } else {
             const department = document.getElementById('calendarDepartmentFilterTarget').value;
             const value = document.getElementById('calendarTeacherFilterTarget').value;
-            if (department && value) {
-                activeScheduleFilter = { type: 'teacher', department, value };
+            if (department) {
+                activeScheduleFilter = { type: 'teacher', department, value: value || '' };
             } else {
                 activeScheduleFilter = null;
             }
@@ -3622,8 +3621,13 @@
                 if (activeScheduleFilter.type === 'room' && activeScheduleFilter.value !== 'all') {
                     if (course.room_id !== activeScheduleFilter.value) return false;
                 }
-                if (activeScheduleFilter.type === 'teacher' && activeScheduleFilter.value) {
-                    if (!courseMatchesTeacher(course, activeScheduleFilter.value)) return false;
+                if (activeScheduleFilter.type === 'teacher') {
+                    if (activeScheduleFilter.value) {
+                        if (!courseMatchesTeacher(course, activeScheduleFilter.value)) return false;
+                    } else if (activeScheduleFilter.department) {
+                        const deptTeachers = dbTeachersByDepartment[activeScheduleFilter.department] || [];
+                        if (!deptTeachers.some(name => courseMatchesTeacher(course, name))) return false;
+                    }
                 }
                 if (activeScheduleFilter.type === 'keyword' && activeScheduleFilter.value) {
                     const q = activeScheduleFilter.value.toLowerCase();

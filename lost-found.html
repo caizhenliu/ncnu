@@ -143,6 +143,52 @@
             object-fit: cover;
         }
 
+        .lf-file-picker {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .lf-file-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .lf-file-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 16px;
+            border: 1px solid #D9CDB6;
+            border-radius: 10px;
+            background: #FFFDF9;
+            color: var(--accent-pink-dark);
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(62, 49, 40, 0.06);
+            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+        }
+
+        .lf-file-btn:hover {
+            background: #F4EFE2;
+            border-color: var(--accent-pink-dark);
+            transform: translateY(-1px);
+        }
+
+        .lf-file-name {
+            font-size: 0.85rem;
+            color: #76675F;
+            max-width: 240px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .lf-toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -408,8 +454,12 @@
                 <div class="lf-photo-row">
                     <div class="lf-photo-preview" id="lfPhotoPreview">尚無照片</div>
                     <div style="flex:1; min-width:200px;">
-                        <label for="lfPhotoInput" style="display:block; font-size:0.86rem; font-weight:700; margin-bottom:6px;">物品照片（選填）</label>
-                        <input id="lfPhotoInput" type="file" accept="image/*" onchange="handlePhotoSelected(event)">
+                        <span style="display:block; font-size:0.86rem; font-weight:700; margin-bottom:6px;">物品照片（選填）</span>
+                        <div class="lf-file-picker">
+                            <input id="lfPhotoInput" class="lf-file-input" type="file" accept="image/*" onchange="handlePhotoSelected(event)">
+                            <label for="lfPhotoInput" class="lf-file-btn"><i class="ic ic-camera" aria-hidden="true"></i>選擇照片</label>
+                            <span id="lfFileName" class="lf-file-name">未選擇檔案</span>
+                        </div>
                     </div>
                     <button type="submit" id="lfSubmitBtn">刊登失物招領</button>
                 </div>
@@ -474,6 +524,14 @@
             return headers;
         }
 
+        function getLocalTodayString() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
         function formatRole(role) {
             if (role === 'admin') return '系統管理員';
             if (role === 'teacher') return '授課老師';
@@ -492,11 +550,14 @@
         function handlePhotoSelected(event) {
             const file = event.target.files?.[0];
             const preview = document.getElementById('lfPhotoPreview');
+            const fileNameEl = document.getElementById('lfFileName');
             if (!file) {
                 pendingImageDataUrl = '';
                 preview.textContent = '尚無照片';
+                if (fileNameEl) fileNameEl.textContent = '未選擇檔案';
                 return;
             }
+            if (fileNameEl) fileNameEl.textContent = file.name;
             const reader = new FileReader();
             reader.onload = e => {
                 const img = new Image();
@@ -697,8 +758,13 @@
         async function submitLostFound(event) {
             event.preventDefault();
             const itemName = document.getElementById('lfName').value.trim();
+            const foundDate = document.getElementById('lfDate').value;
             if (!itemName) {
                 alert('請輸入拾獲物品名稱');
+                return;
+            }
+            if (foundDate && foundDate > getLocalTodayString()) {
+                alert('拾獲日期不可晚於今日');
                 return;
             }
             const btn = document.getElementById('lfSubmitBtn');
@@ -720,9 +786,13 @@
                 if (!response.ok) throw new Error(await getErrorMessage(response));
                 document.getElementById('lostFoundForm').reset();
                 document.getElementById('lfPickup').value = '管理學院辦公室';
-                document.getElementById('lfDate').value = new Date().toISOString().slice(0, 10);
+                const today = getLocalTodayString();
+                const dateEl = document.getElementById('lfDate');
+                dateEl.max = today;
+                dateEl.value = today;
                 pendingImageDataUrl = '';
                 document.getElementById('lfPhotoPreview').textContent = '尚無照片';
+                document.getElementById('lfFileName').textContent = '未選擇檔案';
                 await loadItems();
                 alert('已成功刊登失物招領');
             } catch (error) {
@@ -797,7 +867,10 @@
             document.getElementById('currentRoleBadge').textContent = formatRole(currentUser.role);
             if (currentUser.role === 'admin') {
                 document.getElementById('adminPublishCard').style.display = '';
-                document.getElementById('lfDate').value = new Date().toISOString().slice(0, 10);
+                const today = getLocalTodayString();
+                const dateEl = document.getElementById('lfDate');
+                dateEl.max = today;
+                dateEl.value = today;
             }
             document.getElementById('lostFoundPage').hidden = false;
             loadItems();
