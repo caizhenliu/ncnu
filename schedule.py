@@ -200,6 +200,7 @@ def ensure_teacher_time_available(
         SELECT course_name, start_time, end_time
         FROM courses
         WHERE teacher_id = %s
+          AND schedule_status <> 'draft'
           AND day_of_week = %s
           AND start_time < CAST(%s AS TIME)
           AND end_time > CAST(%s AS TIME)

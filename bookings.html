@@ -827,6 +827,7 @@
                     <div class="filter-tab" onclick="setRecordFilter('approved', this)">已通過</div>
                     <div class="filter-tab" onclick="setRecordFilter('picked_up', this)">借出中</div>
                     <div class="filter-tab" onclick="setRecordFilter('returned', this)">已歸還</div>
+                    <div class="filter-tab" onclick="setRecordFilter('cancelled', this)">已取消</div>
                 </div>
             </h2>
             <div class="record-search-bar">
@@ -1165,7 +1166,7 @@
             localStorage.setItem('se_user', JSON.stringify(data.user));
             localStorage.setItem('se_token', data.token);
             e.target.reset();
-            checkAuth();
+            window.location.href = '/';
         } catch {
             showNotice('無法連線至後端伺服器', '連線錯誤');
         }
@@ -2010,6 +2011,7 @@
             if (currentFilter === 'approved' && r.review_status !== 'approved') return false;
             if (currentFilter === 'picked_up' && r.pickup_status !== 'picked_up') return false;
             if (currentFilter === 'returned' && r.pickup_status !== 'returned') return false;
+            if (currentFilter === 'cancelled' && r.review_status !== 'cancelled') return false;
 
             if (targetDate && r.booking_date !== targetDate) return false;
 
@@ -2061,6 +2063,8 @@
                 ? '<span class="tag tag-approved">已通過</span>'
                 : r.review_status === 'rejected'
                 ? '<span class="tag tag-rejected">已退件</span>'
+                : r.review_status === 'cancelled'
+                ? '<span class="tag" style="background:#ECEFF1;color:#546E7A;">已取消</span>'
                 : '<span class="tag tag-pending">待審核</span>';
 
             let pickupBadge = '';
@@ -2074,7 +2078,11 @@
                 }
             }
 
-            const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
+            const canDelete = !isAdmin && r.review_status !== 'cancelled' && r.review_status !== 'rejected' && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
+            const canEdit = canDelete && r.review_status === 'pending' && r.booking_type !== 'course_item';
+            const editBtnHtml = canEdit
+                ? `<button type="button" class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;background:#FB8C00;color:#fff;border-color:#FB8C00;" onclick="openEditBookingFromRecord(${r.booking_id}, '${r.booking_type || 'space'}')">修改預約</button>`
+                : '';
             const deleteBtnHtml = canDelete
                 ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">取消預約</button>`
                 : '';
@@ -2117,6 +2125,7 @@
                             ${typeBadge}
                             ${reviewBadge}
                             ${pickupBadge}
+                            ${editBtnHtml}
                             ${deleteBtnHtml}
                         </div>
                     </div>
@@ -2129,6 +2138,28 @@
                 </div>
             `;
         }).join('');
+    }
+
+    function openEditBookingFromRecord(bookingId, bookingType = 'space') {
+        const record = allRecords.find(r =>
+            Number(r.booking_id) === Number(bookingId) &&
+            (r.booking_type || 'space') === bookingType
+        );
+        if (!record) return;
+        openBookingDetailModal({
+            bookingId: record.booking_id,
+            userId: record.user_id,
+            borrowerName: record.borrower_name,
+            borrowerRole: record.borrower_role || getUser()?.role || 'student',
+            bookingDate: record.booking_date,
+            startTime: String(record.start_time || '').slice(0, 5),
+            endTime: String(record.end_time || '').slice(0, 5),
+            borrowedItems: record.borrowed_items || [],
+            purpose: record.purpose || '',
+            reviewStatus: record.review_status,
+            pickupStatus: record.pickup_status || 'not_picked',
+            bookingType: record.booking_type || 'space'
+        });
     }
 
     async function deleteBooking(id, type = 'space') {

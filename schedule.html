@@ -2185,6 +2185,9 @@
             localStorage.setItem('se_user', JSON.stringify(matchedUser));
             localStorage.setItem('se_token', loginResult.token);
             studentActiveView = 'home';
+            if (window.location.search) {
+                window.history.replaceState({}, '', '/');
+            }
             document.getElementById('loginForm').reset();
             checkAuthAndRender();
         } catch (err) {
@@ -3959,12 +3962,14 @@
             }
             dbTeacherBookingRecords = records.filter(record =>
                 Number(record.user_id) === Number(user.user_id) &&
-                record.review_status !== 'rejected'
+                record.review_status !== 'rejected' &&
+                record.review_status !== 'cancelled'
             );
             dbTemporaryRoomBookings = records.filter(record =>
                 record.record_type === 'booking' &&
                 Number(record.user_id) === Number(user.user_id) &&
-                record.review_status !== 'rejected'
+                record.review_status !== 'rejected' &&
+                record.review_status !== 'cancelled'
             );
             return true;
         } catch (error) {
@@ -4055,7 +4060,7 @@
         const conflictCourseIds = new Set();
 
         for (const course of courses) {
-            if (course.room_id === null) continue;
+            if (course.room_id === null || course.schedule_status === 'draft') continue;
 
             const key = `${course.day_of_week}:${course.room_id}`;
             if (!groups.has(key)) groups.set(key, []);

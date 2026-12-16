@@ -196,6 +196,18 @@ def get_used_item_counts(
     return used_counts
 
 
+def _find_matching_parity_course(course_rows: list, target_date: date):
+    for row in course_rows:
+        parity = row.get("week_parity") or "all"
+        if parity == "all":
+            return row
+        course_start = row["start_date"]
+        week_num = ((target_date - course_start).days // 7) + 1
+        if (parity == "odd" and week_num % 2 == 1) or (parity == "even" and week_num % 2 == 0):
+            return row
+    return None
+
+
 def check_time_conflict(
     cur,
     room_id: int,
@@ -234,14 +246,8 @@ def check_time_conflict(
 
     # 2. 檢查是否與「學期固定排課 (assigned)」衝堂（Python isoweekday: 1=週一 ~ 7=週日）
     day_of_week = target_date.isoweekday()
-    course_params = [room_id, day_of_week, end_time, start_time, target_date, target_date]
-    own_course_sql = ""
-    if own_teacher_id is not None:
-        own_course_sql = "AND teacher_id <> %s"
-        course_params.append(own_teacher_id)
-
     cur.execute(
-        f"""
+        """
         SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e,
                COALESCE(start_date, '2026-09-07') AS start_date,
                COALESCE(week_parity, 'all') AS week_parity
@@ -253,27 +259,40 @@ def check_time_conflict(
           AND end_time > %s::time
           AND COALESCE(start_date, '2026-09-07') <= %s
           AND COALESCE(end_date, '2026-12-25') >= %s
-          {own_course_sql}
         """,
-        course_params,
+        (room_id, day_of_week, end_time, start_time, target_date, target_date),
     )
-    course_rows = cur.fetchall()
-    conflict_course = None
-    for row in course_rows:
-        parity = row.get("week_parity") or "all"
-        if parity == "all":
-            conflict_course = row
-            break
-        course_start = row["start_date"]
-        week_num = ((target_date - course_start).days // 7) + 1
-        if (parity == "odd" and week_num % 2 == 1) or (parity == "even" and week_num % 2 == 0):
-            conflict_course = row
-            break
+    conflict_course = _find_matching_parity_course(cur.fetchall(), target_date)
     if conflict_course:
         raise HTTPException(
             status_code=409,
             detail=f"時段衝突：該教室該時段有固定課程「{conflict_course['course_name']}」({conflict_course['s']}~{conflict_course['e']})！",
         )
+
+    # 3. 檢查教師本人於該時段是否已有其他教室的固定課程
+    if own_teacher_id is not None:
+        cur.execute(
+            """
+            SELECT course_name, TO_CHAR(start_time, 'HH24:MI') AS s, TO_CHAR(end_time, 'HH24:MI') AS e,
+                   COALESCE(start_date, '2026-09-07') AS start_date,
+                   COALESCE(week_parity, 'all') AS week_parity
+            FROM courses
+            WHERE teacher_id = %s
+              AND day_of_week = %s
+              AND schedule_status = 'assigned'
+              AND start_time < %s::time
+              AND end_time > %s::time
+              AND COALESCE(start_date, '2026-09-07') <= %s
+              AND COALESCE(end_date, '2026-12-25') >= %s
+            """,
+            (own_teacher_id, day_of_week, end_time, start_time, target_date, target_date),
+        )
+        teacher_conflict = _find_matching_parity_course(cur.fetchall(), target_date)
+        if teacher_conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=f"時段衝突：您在 {target_date} {teacher_conflict['s']}~{teacher_conflict['e']} 已有固定課程「{teacher_conflict['course_name']}」，同一時段不可再借用教室！",
+            )
 
 
 @router.get("/options")
@@ -343,7 +362,7 @@ def get_weekly_schedule(
                 JOIN users u ON b.user_id = u.user_id
                 WHERE b.room_id = %s
                   AND b.booking_date BETWEEN %s AND %s
-                  AND b.review_status <> 'rejected'
+                  AND b.review_status IN ('pending', 'approved')
                 ORDER BY b.booking_date, b.start_time
                 """,
                 (room_id, week_start, week_end),
@@ -577,6 +596,8 @@ def update_booking_time(
 
             if not is_admin and booking["user_id"] != user_id:
                 raise HTTPException(status_code=403, detail="權限不足：只能修改自己的預約借用內容")
+            if booking["review_status"] == "cancelled":
+                raise HTTPException(status_code=400, detail="此筆預約已取消，無法修改")
             if booking["pickup_status"] in ("picked_up", "returned"):
                 raise HTTPException(status_code=400, detail="無法修改：該筆預約物品已領用或已歸還，無法修改")
 
@@ -693,7 +714,7 @@ def review_booking(
 
             cur.execute(
                 """
-                SELECT room_id, user_id, booking_date,
+                SELECT room_id, user_id, booking_date, review_status,
                        TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
                        TO_CHAR(end_time, 'HH24:MI:SS') AS end_time
                 FROM bookings
@@ -704,6 +725,8 @@ def review_booking(
             target = cur.fetchone()
             if not target:
                 raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
+            if target["review_status"] == "cancelled":
+                raise HTTPException(status_code=400, detail="此筆預約已取消，無法審核")
 
             if data.review_status == "approved":
                 check_time_conflict(
@@ -827,7 +850,7 @@ def delete_booking(
             if booking_type == "course_item":
                 ensure_course_equipment_requests_table(cur)
                 cur.execute(
-                    "SELECT teacher_id, pickup_status FROM schedule_equipment_requests WHERE request_id = %s",
+                    "SELECT teacher_id, review_status, pickup_status FROM schedule_equipment_requests WHERE request_id = %s",
                     (booking_id,),
                 )
                 booking = cur.fetchone()
@@ -837,14 +860,19 @@ def delete_booking(
                     if booking["teacher_id"] != user_id:
                         raise HTTPException(status_code=403, detail="只能取消自己的課程物品申請")
                     if booking["pickup_status"] in ("picked_up", "returned"):
-                        raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除申請")
-                cur.execute("DELETE FROM schedule_equipment_requests WHERE request_id = %s", (booking_id,))
+                        raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法取消申請")
+                if booking["review_status"] in ("cancelled", "rejected"):
+                    raise HTTPException(status_code=400, detail="此筆課程物品申請已取消或已退件，無法再次取消")
+                cur.execute(
+                    "UPDATE schedule_equipment_requests SET review_status = 'cancelled' WHERE request_id = %s",
+                    (booking_id,),
+                )
                 conn.commit()
-                return {"message": "已成功取消並刪除該筆課程物品申請"}
+                return {"message": "已成功取消該筆課程物品申請"}
 
             cur.execute(
                 """
-                SELECT booking_id, user_id, pickup_status
+                SELECT booking_id, user_id, review_status, pickup_status
                 FROM bookings
                 WHERE booking_id = %s
                 """,
@@ -858,9 +886,11 @@ def delete_booking(
                 if booking["user_id"] != user_id:
                     raise HTTPException(status_code=403, detail="只能取消自己的預約紀錄")
                 if booking["pickup_status"] in ("picked_up", "returned"):
-                    raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法刪除紀錄")
+                    raise HTTPException(status_code=400, detail="物品已領用或已歸還，無法取消紀錄")
+            if booking["review_status"] in ("cancelled", "rejected"):
+                raise HTTPException(status_code=400, detail="此筆預約已取消或已退件，無法再次取消")
 
-            cur.execute("DELETE FROM bookings WHERE booking_id = %s", (booking_id,))
+            cur.execute("UPDATE bookings SET review_status = 'cancelled' WHERE booking_id = %s", (booking_id,))
         conn.commit()
 
-    return {"message": "已成功取消並刪除該筆預約"}
+    return {"message": "已成功取消該筆預約"}
