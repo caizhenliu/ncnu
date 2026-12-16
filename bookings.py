@@ -12,8 +12,24 @@ TAIWAN_TZ = timezone(timedelta(hours=8))
 
 
 def now_taiwan() -> datetime:
+    
     """取得台灣時區 (UTC+8) 的無時區 naive datetime，確保寫入 TIMESTAMP 欄位時為台灣本地時間"""
     return datetime.now(TAIWAN_TZ).replace(tzinfo=None)
+
+def validate_not_past_datetime(booking_date: date, start_time_str: str):
+    """禁止預約過去的日期，以及當天已經過去的開始時間（以台灣時區 UTC+8 為準）"""
+    tw_now = now_taiwan()
+    today = tw_now.date()
+    if booking_date < today:
+        raise HTTPException(status_code=400, detail="時間錯誤：無法預約過去的日期！")
+    if booking_date == today:
+        hh_mm = start_time_str.strip()[:5]
+        current_hh_mm = tw_now.strftime("%H:%M")
+        if hh_mm <= current_hh_mm:
+            raise HTTPException(
+                status_code=400,
+                detail=f"時間錯誤：現在已是 {current_hh_mm}，無法預約今天 {hh_mm} 的過去時段！",
+            )
 
 
 DEFAULT_ITEM_INVENTORY = {
@@ -452,6 +468,9 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
         raise HTTPException(status_code=403, detail="管理員帳號僅負責審核與領用管理，不需自行填寫預約申請")
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
+    if data.start_time >= data.end_time:
+        raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
+    validate_not_past_datetime(data.booking_date, data.start_time)
 
     items = normalize_borrowed_items(data.borrowed_items)
     if data.room_id is None and not items:
@@ -529,12 +548,14 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
 
 @router.put("/{booking_id}")
 def update_booking_time(
+    
     booking_id: int,
     data: BookingTimeUpdate,
     current_user: dict = Depends(get_current_user),
 ):
     if data.start_time >= data.end_time:
         raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
+    validate_not_past_datetime(data.booking_date, data.start_time)
 
     is_admin = current_user.get("role") == "admin"
     user_id = current_user.get("user_id")

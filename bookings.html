@@ -328,6 +328,7 @@
         .view-pill-switcher button.view-pill-btn.active {
             color: #FFFFFF !important;
         }
+
         /* 借用紀錄搜尋與篩選列 */
         .record-search-bar {
             display: flex;
@@ -736,11 +737,11 @@
                 <div class="row-2">
                     <div class="form-group">
                         <label for="bStart">開始時間</label>
-                        <select id="bStart" required onchange="refreshItemStock()"></select>
+                        <select id="bStart" required onchange="updateAvailableTimeSlots('bDate', 'bStart', 'bEnd'); refreshItemStock();"></select>
                     </div>
                     <div class="form-group">
                         <label for="bEnd">結束時間</label>
-                        <select id="bEnd" required onchange="refreshItemStock()"></select>
+                        <select id="bEnd" required onchange="updateAvailableTimeSlots('bDate', 'bStart', 'bEnd'); refreshItemStock();"></select>
                     </div>
                 </div>
 
@@ -887,7 +888,7 @@
         <h2 id="bookingDetailTitle">借用紀錄詳情</h2>
         <div id="bookingDetailSummary" class="course-borrow-summary"></div>
 
-        <!-- 管理員審核區塊（僅管理員檢視待審核預約時顯示） -->
+        <!-- 管理員審核區塊 -->
         <div id="adminReviewSection" class="hidden">
             <div class="form-group">
                 <label for="modalReviewComment">審核意見 / 拒絕理由（若拒絕申請建議填寫原因）</label>
@@ -902,22 +903,22 @@
             </div>
         </div>
 
-        <!-- 申請人修改與刪除區塊（管理員不顯示） -->
+        <!-- 申請人修改與刪除區塊 -->
         <form id="bookingEditForm" onsubmit="submitBookingTimeEdit(event)">
             <input type="hidden" id="editBookingId">
             <div id="bookingEditFields">
                 <div class="form-group">
                     <label for="editBookingDate">借用日期</label>
-                    <input type="date" id="editBookingDate" required onchange="refreshEditItemStock()">
+                    <input type="date" id="editBookingDate" required onchange="onEditDateChange()">
                 </div>
                 <div class="row-2">
                     <div class="form-group">
                         <label for="editBookingStart">開始時間</label>
-                        <select id="editBookingStart" required onchange="refreshEditItemStock()"></select>
+                        <select id="editBookingStart" required onchange="updateAvailableTimeSlots('editBookingDate', 'editBookingStart', 'editBookingEnd'); refreshEditItemStock();"></select>
                     </div>
                     <div class="form-group">
                         <label for="editBookingEnd">結束時間</label>
-                        <select id="editBookingEnd" required onchange="refreshEditItemStock()"></select>
+                        <select id="editBookingEnd" required onchange="updateAvailableTimeSlots('editBookingDate', 'editBookingStart', 'editBookingEnd'); refreshEditItemStock();"></select>
                     </div>
                 </div>
                 <div class="form-group">
@@ -980,6 +981,44 @@
         const m = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
         return `${y}-${m}-${day}`;
+    }
+
+    function getCurrentHHMM() {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function updateAvailableTimeSlots(dateInputId, startSelectId, endSelectId) {
+        const dateVal = document.getElementById(dateInputId)?.value;
+        const startSel = document.getElementById(startSelectId);
+        const endSel = document.getElementById(endSelectId);
+        if (!startSel || !endSel) return;
+
+        const todayStr = formatDate(new Date());
+        const isToday = dateVal === todayStr;
+        const nowHHMM = getCurrentHHMM();
+
+        Array.from(startSel.options).forEach(opt => {
+            opt.disabled = isToday && opt.value <= nowHHMM;
+        });
+
+        if (startSel.selectedOptions[0]?.disabled) {
+            const firstValid = Array.from(startSel.options).find(opt => !opt.disabled);
+            if (firstValid) {
+                startSel.value = firstValid.value;
+            }
+        }
+
+        const selectedStart = startSel.value;
+        Array.from(endSel.options).forEach(opt => {
+            opt.disabled = opt.value <= selectedStart || (isToday && opt.value <= nowHHMM);
+        });
+        if (endSel.selectedOptions[0]?.disabled) {
+            const firstValidEnd = Array.from(endSel.options).find(opt => !opt.disabled);
+            if (firstValidEnd) {
+                endSel.value = firstValidEnd.value;
+            }
+        }
     }
 
     function escapeHtml(s) {
@@ -1049,8 +1088,16 @@
         window.location.href = '/rooms?visitor=1';
     }
 
+    function switchAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('tabLogin').classList.toggle('active', isLogin);
+        document.getElementById('tabRegister').classList.toggle('active', !isLogin);
+        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+        document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+    }
+
     function toggleRegDepartment() {
-        const role = document.getElementById('regRole').value;
+        const role = document.getElementById('regRole')?.value;
         const group = document.getElementById('regDepartmentGroup');
         const select = document.getElementById('regDepartment');
         if (!group || !select) return;
@@ -1058,14 +1105,6 @@
         group.style.display = isTeacher ? '' : 'none';
         select.required = isTeacher;
         if (!isTeacher) select.value = '';
-    }
-
-    function switchAuthTab(tab) {
-        const isLogin = tab === 'login';
-        document.getElementById('tabLogin').classList.toggle('active', isLogin);
-        document.getElementById('tabRegister').classList.toggle('active', !isLogin);
-        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
-        document.getElementById('registerForm').classList.toggle('hidden', isLogin);
     }
 
     async function handleRegister(e) {
@@ -1080,11 +1119,6 @@
         }
         document.getElementById('regConfirmPassword').setCustomValidity('');
         const role = document.getElementById('regRole').value;
-        const department = role === 'teacher' ? document.getElementById('regDepartment').value : null;
-        if (role === 'teacher' && !department) {
-            alert('請選擇所屬系所');
-            return;
-        }
         const payload = {
             username: document.getElementById('regUsername').value.trim(),
             password_hash: password,
@@ -1092,7 +1126,7 @@
             full_name: document.getElementById('regFullName').value.trim(),
             email: document.getElementById('regEmail').value.trim(),
             role,
-            department
+            department: role === 'teacher' ? (document.getElementById('regDepartment')?.value || null) : null
         };
         try {
             const res = await fetch(`${API}/auth/register`, {
@@ -1105,7 +1139,7 @@
                 showNotice(data.detail || '註冊失敗', '註冊失敗');
                 return;
             }
-            showNotice('註冊申請已送出！請先用管理員 (admin) 到「學期課程排課」頁面審核通過，即可登入使用。', '申請已送出');
+            showNotice('註冊申請已送出！請先用管理員 (admin) 審核通過，即可登入使用。', '申請已送出');
             e.target.reset();
             toggleRegDepartment();
             switchAuthTab('login');
@@ -1275,13 +1309,31 @@
         document.getElementById('editBookingStart').innerHTML = startOptionsHtml;
         document.getElementById('editBookingEnd').innerHTML = endOptionsHtml;
 
-        document.getElementById('bStart').value = '13:30';
-        document.getElementById('bEnd').value = '15:20';
-        const todayStr = formatDate(new Date());
-        document.getElementById('bDate').value = todayStr;
+        const now = new Date();
+        const todayStr = formatDate(now);
+        const bDateEl = document.getElementById('bDate');
+        const editDateEl = document.getElementById('editBookingDate');
+        bDateEl.min = todayStr;
+        bDateEl.value = todayStr;
+        if (editDateEl) editDateEl.min = todayStr;
+
+        updateAvailableTimeSlots('bDate', 'bStart', 'bEnd');
+        // 若今天所有時段都已超過 21:30，自動預設為明天
+        if (Array.from(document.getElementById('bStart').options).every(opt => opt.disabled)) {
+            const tomorrow = new Date(now);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            bDateEl.value = formatDate(tomorrow);
+            updateAvailableTimeSlots('bDate', 'bStart', 'bEnd');
+            document.getElementById('bStart').value = '13:30';
+            document.getElementById('bEnd').value = '15:20';
+        }
+
+        const initDate = bDateEl.value;
+        const initStart = document.getElementById('bStart').value || '13:30';
+        const initEnd = document.getElementById('bEnd').value || '15:20';
 
         try {
-            const opt = await api(`/bookings/options?booking_date=${todayStr}&start_time=13:30:00&end_time=15:20:00`);
+            const opt = await api(`/bookings/options?booking_date=${initDate}&start_time=${initStart}:00&end_time=${initEnd}:00`);
             rooms = opt.rooms || [];
             const roomOptionsHtml = rooms.map(r =>
                 `<option value="${r.room_id}">${escapeHtml(r.room_code)} - ${escapeHtml(r.room_name)}（${r.capacity}人）</option>`
@@ -1324,12 +1376,31 @@
     }
 
     function onFormDateChange() {
-        const val = document.getElementById('bDate').value;
-        if (val) {
-            currentWeekMonday = getMonday(new Date(val));
+        const bDateEl = document.getElementById('bDate');
+        const val = bDateEl.value;
+        const todayStr = formatDate(new Date());
+        if (val && val < todayStr) {
+            showNotice('無法選擇過去的日期！已自動為您重設為今天。', '日期錯誤');
+            bDateEl.value = todayStr;
+        }
+        updateAvailableTimeSlots('bDate', 'bStart', 'bEnd');
+        if (bDateEl.value) {
+            currentWeekMonday = getMonday(new Date(bDateEl.value));
             loadWeeklyCalendar();
             refreshItemStock();
         }
+    }
+
+    function onEditDateChange() {
+        const editDateEl = document.getElementById('editBookingDate');
+        const val = editDateEl.value;
+        const todayStr = formatDate(new Date());
+        if (val && val < todayStr) {
+            showNotice('無法選擇過去的日期！已自動為您重設為今天。', '日期錯誤');
+            editDateEl.value = todayStr;
+        }
+        updateAvailableTimeSlots('editBookingDate', 'editBookingStart', 'editBookingEnd');
+        refreshEditItemStock();
     }
 
     function shiftWeek(days) {
@@ -1587,6 +1658,7 @@
             const endSel = document.getElementById('editBookingEnd');
             startSel.value = props.startTime;
             endSel.value = props.endTime;
+            updateAvailableTimeSlots('editBookingDate', 'editBookingStart', 'editBookingEnd');
 
             const standardNames = new Set(['鑰匙', '投影筆', '筆電', '無線麥克風', '延長線', 'HDMI轉接頭']);
             const selectedMap = new Map();
