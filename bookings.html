@@ -273,6 +273,61 @@
             vertical-align: middle;
         }
 
+        /* 膠囊滑軌分頁切換器 */
+        .view-pill-switcher {
+            position: relative;
+            display: inline-grid;
+            grid-template-columns: 1fr 1fr;
+            background: #FCFBF7;
+            border: 1px solid var(--border-soft);
+            border-radius: 999px;
+            padding: 5px;
+            margin-bottom: 16px;
+            box-shadow: 0 3px 10px rgba(74, 59, 50, 0.05);
+            width: min(480px, 100%);
+        }
+        .view-pill-glider {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            width: calc(50% - 5px);
+            height: calc(100% - 10px);
+            background: var(--accent-pink-dark);
+            border-radius: 999px;
+            box-shadow: 0 0 0 2px #FCFBF7, 0 0 0 4px var(--accent-pink);
+            transition: transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+            pointer-events: none;
+        }
+        .view-pill-switcher[data-active="records"] .view-pill-glider {
+            transform: translateX(100%);
+        }
+        .view-pill-switcher button.view-pill-btn {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border: none !important;
+            border-radius: 999px;
+            background: transparent !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+            color: var(--text-dark) !important;
+            font-size: 0.98rem;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: color 0.22s ease;
+        }
+        .view-pill-switcher button.view-pill-btn:hover {
+            opacity: 1;
+            background: transparent !important;
+        }
+        .view-pill-switcher button.view-pill-btn.active {
+            color: #FFFFFF !important;
+        }
         /* 借用紀錄搜尋與篩選列 */
         .record-search-bar {
             display: flex;
@@ -513,12 +568,12 @@
 
         .hidden { display: none !important; }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
-    <script src="/static/review-toast.js?v=20261213-notify1"></script>
-    <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
-    <link rel="stylesheet" href="/static/theme.css?v=20261213-forgot1">
-    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-v2">
+    <script src="/static/review-toast.js?v=20261216-v2"></script>
+    <script src="/static/forgot-password.js?v=20261216-v2"></script>
+    <script src="/static/module-navigation.js?v=20261216-v2" defer></script>
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-v2">
+    <link rel="stylesheet" href="/static/icons.css?v=20261216-v2">
 </head>
 <body>
 
@@ -684,7 +739,27 @@
     </div>
 
     <div>
-        <div class="card">
+        <div class="view-pill-switcher" id="rightViewSwitcher" data-active="calendar" role="tablist" aria-label="切換檢視模式">
+            <div class="view-pill-glider" aria-hidden="true"></div>
+            <button type="button"
+                    class="view-pill-btn active"
+                    id="tabBtnCalendar"
+                    role="tab"
+                    aria-selected="true"
+                    onclick="switchRightView('calendar')">
+                <i class="ic ic-calendar-days" aria-hidden="true"></i>教室當週借用狀況
+            </button>
+            <button type="button"
+                    class="view-pill-btn"
+                    id="tabBtnRecords"
+                    role="tab"
+                    aria-selected="false"
+                    onclick="switchRightView('records')">
+                <i class="ic ic-clipboard" aria-hidden="true"></i><span id="recordsTabLabel">借用紀錄</span>
+            </button>
+        </div>
+
+        <div class="card" id="weeklyScheduleCard">
             <h2>
                 <span><i class="ic ic-calendar-days" aria-hidden="true"></i>教室當週借用狀況</span>
                 <div class="legend">
@@ -721,7 +796,7 @@
             <div id="calendar"></div>
         </div>
 
-        <div class="card">
+        <div class="card hidden" id="bookingRecordsCard">
             <h2>
                 <span id="recordsTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>借用紀錄</span>
                 <div class="filter-tabs" id="statusFilterTabs">
@@ -1050,8 +1125,15 @@
             document.getElementById('bookingFormColumn').classList.toggle('hidden', isAdmin);
             document.getElementById('mainSection').classList.toggle('admin-mode', isAdmin);
 
-            document.getElementById('recordsTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>' +
-                (isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄');
+            const recLabelText = isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄';
+            document.getElementById('recordsTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>' + recLabelText;
+
+            const tabLabel = document.getElementById('recordsTabLabel');
+            if (tabLabel) {
+                tabLabel.textContent = isAdmin ? '審核與領用管理' : '借用紀錄';
+            }
+
+            switchRightView('calendar');
             initApp();
         }
     }
@@ -1737,6 +1819,7 @@
             await loadWeeklyCalendar();
             await loadRecords();
             await refreshItemStock();
+            switchRightView('records');
         } catch (err) {
             showNotice(err.message);
         } finally {
@@ -1751,6 +1834,31 @@
     async function loadRecords() {
         allRecords = await api('/bookings/records');
         renderRecords();
+    }
+
+    function switchRightView(view) {
+        const isRecords = view === 'records';
+        const switcher = document.getElementById('rightViewSwitcher');
+        const btnCal = document.getElementById('tabBtnCalendar');
+        const btnRec = document.getElementById('tabBtnRecords');
+        const calCard = document.getElementById('weeklyScheduleCard');
+        const recCard = document.getElementById('bookingRecordsCard');
+
+        if (switcher) switcher.setAttribute('data-active', isRecords ? 'records' : 'calendar');
+        if (btnCal) {
+            btnCal.classList.toggle('active', !isRecords);
+            btnCal.setAttribute('aria-selected', String(!isRecords));
+        }
+        if (btnRec) {
+            btnRec.classList.toggle('active', isRecords);
+            btnRec.setAttribute('aria-selected', String(isRecords));
+        }
+        if (calCard) calCard.classList.toggle('hidden', isRecords);
+        if (recCard) recCard.classList.toggle('hidden', !isRecords);
+
+        if (!isRecords && calendar) {
+            calendar.updateSize();
+        }
     }
 
     function setRecordFilter(filter, el) {
