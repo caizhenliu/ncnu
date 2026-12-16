@@ -443,10 +443,11 @@
     </style>
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
     <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge1">
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge4">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -1390,7 +1391,12 @@
     }
 
     async function deleteBooking(id, type = 'space') {
-        if (!confirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。')) return;
+        const confirmed = await showUiConfirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。', {
+            title: '確認取消預約',
+            confirmText: '確認刪除',
+            danger: true
+        });
+        if (!confirmed) return;
         try {
             const res = await api(`/bookings/${id}?booking_type=${encodeURIComponent(type)}`, { method: 'DELETE' });
             alert(res.message);
