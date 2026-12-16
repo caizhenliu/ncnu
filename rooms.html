@@ -187,6 +187,143 @@
             0%, 100% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 0 rgba(115, 93, 76, 0.5); }
             50% { box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 0 0 8px rgba(115, 93, 76, 0); }
         }
+        /* ---------- 平面圖／立體圖切換 ---------- */
+        .plan-view-toggle {
+            display: inline-flex;
+            padding: 3px;
+            gap: 2px;
+            border-radius: 999px;
+            background: #F3EDE0;
+            border: 1px solid var(--border-soft);
+        }
+        .plan-view-toggle button {
+            min-height: 30px;
+            padding: 4px 14px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--text-soft);
+            font-size: 0.85rem;
+            font-weight: 700;
+            box-shadow: none;
+        }
+        .plan-view-toggle button:not(:disabled):hover { background: rgba(154, 181, 184, 0.25); color: var(--text-dark); box-shadow: none; transform: none; }
+        .plan-view-toggle button[aria-pressed="true"],
+        .plan-view-toggle button[aria-pressed="true"]:not(:disabled):hover {
+            background: var(--accent-pink-dark);
+            color: #FFF;
+            box-shadow: 0 3px 8px rgba(115, 93, 76, 0.3);
+        }
+
+        /* ---------- 樓層堆疊立體圖 ---------- */
+        .floor-stack {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1.45 / 1;
+            border-radius: 14px;
+            overflow: hidden;
+            background:
+                radial-gradient(70% 60% at 50% 42%, #FFFFFF 0%, rgba(255, 255, 255, 0) 70%),
+                linear-gradient(180deg, #EEF3F3 0%, #F6F1E6 100%);
+            border: 1px solid var(--border-soft);
+            perspective: 1700px;
+            perspective-origin: 50% 30%;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+        }
+        .floor-stack[hidden] { display: none; }
+        .floor-stack.dragging { cursor: grabbing; }
+        .floor-stack-title {
+            position: absolute;
+            left: 16px;
+            top: 14px;
+            z-index: 2;
+            pointer-events: none;
+            line-height: 1.3;
+        }
+        .floor-stack-title strong { display: block; font-size: 1rem; color: var(--text-dark); letter-spacing: 0.04em; }
+        .floor-stack-title span { font-size: 0.75rem; color: var(--text-soft); letter-spacing: 0.12em; }
+        .floor-stack-reset {
+            position: absolute;
+            right: 12px;
+            top: 12px;
+            z-index: 2;
+        }
+        .stack-rotor {
+            position: absolute;
+            left: 50%;
+            top: 54%;
+            width: var(--lw, 520px);
+            height: calc(var(--lw, 520px) / 2.286);
+            transform-style: preserve-3d;
+            transform: translate(-50%, -50%) rotateX(var(--rx, 58deg)) rotateZ(var(--rz, -28deg));
+        }
+        .floor-stack:not(.dragging) .stack-rotor { transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1); }
+        .stack-layer {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.93);
+            background-size: 123.5% auto;
+            background-position: 15.8% 95.8%;
+            background-repeat: no-repeat;
+            border: 1px solid rgba(115, 93, 76, 0.28);
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6) inset, 0 18px 30px rgba(62, 49, 40, 0.16);
+            cursor: pointer;
+            transform: translateZ(calc(var(--z) * var(--gap, 70px)));
+            transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.3s, box-shadow 0.3s, border-color 0.3s;
+            outline: none;
+        }
+        .floor-stack.collapsed .stack-layer { transform: translateZ(0); opacity: 0; }
+        .stack-rotor:hover .stack-layer:not(:hover):not(:focus-visible) { opacity: 0.4; }
+        .stack-layer:hover,
+        .stack-layer:focus-visible {
+            transform: translateZ(calc(var(--z) * var(--gap, 70px) + 18px));
+            border-color: var(--accent-pink-dark);
+            box-shadow: 0 0 0 2px var(--accent-pink-dark), 0 26px 40px rgba(62, 49, 40, 0.26);
+        }
+        .stack-layer-tag {
+            position: absolute;
+            left: -14px;
+            top: -14px;
+            min-width: 44px;
+            padding: 4px 10px;
+            border-radius: 10px;
+            background: var(--accent-pink-dark);
+            color: #FFF;
+            font-weight: 800;
+            font-size: 1.05rem;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(62, 49, 40, 0.3);
+        }
+        .stack-layer-tag small { display: block; font-size: 0.62rem; font-weight: 600; opacity: 0.85; letter-spacing: 0.05em; }
+        .stack-layer.current .stack-layer-tag { background: #5F7F83; color: #FFF; box-shadow: 0 0 0 3px #FFF, 0 4px 10px rgba(62, 49, 40, 0.3); }
+        .stack-pin {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #C0584C;
+            border: 3px solid #FFF;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 0 rgba(192, 88, 76, 0.55);
+            animation: stack-pin-pulse 1.6s ease-out infinite;
+        }
+        @keyframes stack-pin-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(192, 88, 76, 0.55); }
+            100% { box-shadow: 0 0 0 14px rgba(192, 88, 76, 0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .stack-rotor, .stack-layer { transition: none !important; }
+            .stack-pin { animation: none; }
+        }
+        @media (max-width: 600px) {
+            .floor-stack { aspect-ratio: 1 / 1; }
+            .floor-stack-title strong { font-size: 0.9rem; }
+            .stack-layer-tag { font-size: 0.85rem; min-width: 36px; padding: 3px 7px; left: -10px; top: -10px; }
+        }
+
         .plan-zone {
             position: absolute;
             left: 3%; right: 3%;
@@ -370,9 +507,20 @@
     <!-- 右側：平面圖與教室詳細資料 -->
     <div>
         <div class="card">
-            <h2><span><i class="ic ic-map" aria-hidden="true"></i>管院平面圖</span></h2>
+            <h2>
+                <span><i class="ic ic-map" aria-hidden="true"></i>管院平面圖</span>
+                <span class="plan-view-toggle" id="planViewToggle" role="group" aria-label="平面圖顯示方式">
+                    <button type="button" data-view="2d" aria-pressed="true" onclick="setPlanView('2d')">平面圖</button>
+                    <button type="button" data-view="3d" aria-pressed="false" onclick="setPlanView('3d')">立體圖</button>
+                </span>
+            </h2>
             <div class="floor-tabs" id="floorTabs"></div>
             <div class="floor-plan" id="floorPlan"></div>
+            <div class="floor-stack" id="floorStack" hidden>
+                <div class="floor-stack-title"><strong>NCNU 管理學院</strong><span>樓層立體圖 ・ B1～4F</span></div>
+                <button type="button" class="btn-secondary btn-small floor-stack-reset" onclick="resetStackAngle()">回到預設角度</button>
+                <div class="stack-rotor" id="stackRotor"></div>
+            </div>
             <div class="placeholder-hint" id="planHint"></div>
         </div>
 
@@ -677,6 +825,118 @@
             </div>`).join('');
     }
 
+    // ---------- 樓層堆疊立體圖 ----------
+    // 把各樓層平面圖疊成立體模型：拖曳旋轉、點樓層展開回該層平面圖
+    // 看板照片只取建築物那一塊（左右各裁掉標題與圖例），裁切範圍和 .stack-layer 的 background-size/position 對應
+    const STACK_CROP = { x: 3, y: 24, w: 81, h: 75 };
+    const STACK_DEFAULT = { rx: 58, rz: -28 };
+    let planView = '2d';
+    let stackAngle = { ...STACK_DEFAULT };
+
+    function setPlanView(view) {
+        if (view === '3d' && picking) return;
+        planView = view;
+        const is3d = view === '3d';
+        document.querySelectorAll('#planViewToggle button').forEach(b =>
+            b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+        document.getElementById('floorPlan').hidden = is3d;
+        document.getElementById('floorStack').hidden = !is3d;
+        if (is3d) {
+            renderStack();
+            document.getElementById('planHint').textContent = '拖曳可旋轉角度，滑過樓層會浮起，點選樓層即可展開該層平面圖。';
+        } else {
+            renderPlan();
+        }
+    }
+
+    function stackFloors() {
+        return FLOOR_ORDER.filter(f => FLOOR_PLAN_IMAGES[f]);
+    }
+
+    function renderStack(animate = true) {
+        const stack = document.getElementById('floorStack');
+        const rotor = document.getElementById('stackRotor');
+        const floors = stackFloors();
+        const selected = rooms.find(r => r.room_id === selectedRoomId);
+        const mid = (floors.length - 1) / 2;
+        rotor.innerHTML = floors.map((f, i) => {
+            const count = rooms.filter(r => r.floor === f).length;
+            const pin = selected && selected.floor === f && selected.map_x != null && selected.map_y != null
+                ? `<span class="stack-pin" title="${escapeHtml(selected.room_name)}" style="left:${((selected.map_x - STACK_CROP.x) / STACK_CROP.w * 100).toFixed(1)}%; top:${((selected.map_y - STACK_CROP.y) / STACK_CROP.h * 100).toFixed(1)}%;"></span>`
+                : '';
+            return `<div class="stack-layer ${f === currentFloor ? 'current' : ''}" role="button" tabindex="0"
+                         data-floor="${escapeHtml(f)}" style="--z:${(i - mid).toFixed(1)}; background-image:url('${FLOOR_PLAN_IMAGES[f]}');"
+                         aria-label="管理學院 ${escapeHtml(f)}，${count} 間教室，點選展開平面圖">
+                        <span class="stack-layer-tag">${escapeHtml(f)}<small>${count} 間</small></span>${pin}
+                    </div>`;
+        }).join('');
+        sizeStack();
+        applyStackAngle();
+        // 進場：先疊在一起再展開
+        if (!animate) return;
+        stack.classList.add('collapsed');
+        requestAnimationFrame(() => requestAnimationFrame(() => stack.classList.remove('collapsed')));
+    }
+
+    function sizeStack() {
+        const stack = document.getElementById('floorStack');
+        const w = stack.clientWidth || 600;
+        const lw = Math.round(w * (w < 520 ? 0.74 : 0.6));
+        stack.style.setProperty('--lw', lw + 'px');
+        stack.style.setProperty('--gap', Math.round(lw * 0.19) + 'px');
+    }
+
+    function applyStackAngle() {
+        const stack = document.getElementById('floorStack');
+        stack.style.setProperty('--rx', stackAngle.rx + 'deg');
+        stack.style.setProperty('--rz', stackAngle.rz + 'deg');
+    }
+
+    function resetStackAngle() {
+        stackAngle = { ...STACK_DEFAULT };
+        applyStackAngle();
+    }
+
+    function openFloorFromStack(floor) {
+        switchFloor(floor);
+    }
+
+    (function initStack() {
+        const stack = document.getElementById('floorStack');
+        let drag = null;
+        stack.addEventListener('pointerdown', e => {
+            if (e.button !== 0 || e.target.closest('.floor-stack-reset')) return;
+            drag = { x: e.clientX, y: e.clientY, rx: stackAngle.rx, rz: stackAngle.rz, moved: false, id: e.pointerId };
+        });
+        stack.addEventListener('pointermove', e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+            if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+            if (!drag.moved) { drag.moved = true; stack.classList.add('dragging'); stack.setPointerCapture(e.pointerId); }
+            stackAngle.rz = drag.rz + dx * 0.25;
+            stackAngle.rx = Math.max(15, Math.min(78, drag.rx - dy * 0.25));
+            applyStackAngle();
+        });
+        const end = e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            const wasDrag = drag.moved;
+            drag = null;
+            stack.classList.remove('dragging');
+            if (!wasDrag) {
+                const layer = document.elementFromPoint(e.clientX, e.clientY)?.closest('.stack-layer');
+                if (layer) openFloorFromStack(layer.dataset.floor);
+            }
+        };
+        stack.addEventListener('pointerup', end);
+        stack.addEventListener('pointercancel', () => { drag = null; stack.classList.remove('dragging'); });
+        stack.addEventListener('dblclick', e => { if (!e.target.closest('.stack-layer')) resetStackAngle(); });
+        stack.addEventListener('keydown', e => {
+            const layer = e.target.closest('.stack-layer');
+            if (layer && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFloorFromStack(layer.dataset.floor); }
+        });
+        new ResizeObserver(() => { if (planView === '3d') sizeStack(); }).observe(stack);
+    })();
+
     // ---------- 平面圖 ----------
     function renderFloorTabs(floors) {
         document.getElementById('floorTabs').innerHTML = floors.length
@@ -687,10 +947,14 @@
     function switchFloor(f) {
         currentFloor = f;
         renderFloorTabs([...new Set(rooms.map(r => r.floor))].sort(floorSort));
-        renderPlan();
+        // 立體圖模式下點樓層：展開回該層平面圖
+        if (planView === '3d') setPlanView('2d');
+        else renderPlan();
     }
 
     function renderPlan(pin) {
+        // 立體圖模式：只更新立體圖（例如選了別的教室，要移動紅點）
+        if (planView === '3d') { renderStack(false); return; }
         const plan = document.getElementById('floorPlan');
         const onFloor = rooms.filter(r => r.floor === currentFloor && r.map_x != null && r.map_y != null);
         const image = FLOOR_PLAN_IMAGES[currentFloor];
@@ -899,6 +1163,7 @@
     function startPicking() {
         const floor = document.getElementById('rFloor').value.trim();
         if (!floor) { alert('請先填寫樓層'); return; }
+        if (planView === '3d') setPlanView('2d');
         picking = true;
         currentFloor = floor;
         closeModal('roomModal');
