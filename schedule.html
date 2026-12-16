@@ -1705,6 +1705,9 @@
                 </label>
             </div>
             <div id="calendar"></div>
+            <div style="margin-top:16px; display:flex; justify-content:center;">
+                <button type="button" id="downloadStudentSchedulePdfBtn" class="btn-secondary" style="display:none; width:auto; padding:10px 24px;" onclick="downloadStudentSchedulePdf()">下載課表 PDF</button>
+            </div>
         </div>
     </div>
 </div>
@@ -2031,6 +2034,21 @@
         7: '星期日'
     };
 
+    const LUNCH_BLOCK_START = '12:00:00';
+    const LUNCH_BLOCK_END = '13:30:00';
+    const LUNCH_BLOCK_MESSAGE = '12:00–13:30 為午休時段，不能排課（如需使用空間請改用「教室借用」）。';
+
+    function normalizeTimeToSeconds(time) {
+        const text = String(time || '').trim();
+        return text.length === 5 ? `${text}:00` : text;
+    }
+
+    function overlapsLunchBreak(startTime, endTime) {
+        const start = normalizeTimeToSeconds(startTime);
+        const end = normalizeTimeToSeconds(endTime);
+        return Boolean(start && end && start < LUNCH_BLOCK_END && end > LUNCH_BLOCK_START);
+    }
+
     const CLASS_PERIODS = [
         { code: 'a', start: '08:10', end: '09:00' },
         { code: 'b', start: '09:10', end: '10:00' },
@@ -2107,6 +2125,8 @@
     let dbDepartments = [];
     let dbTeachersByDepartment = {};
     let dbCourses = [];
+    let dbAllAssignedCourses = [];
+    let dbStudentPersonalCourses = [];
     let dbTemporaryRoomBookings = [];
     let calendarInstance = null;
     let selectedCalendarEventElement = null;
@@ -2517,7 +2537,14 @@
         }
     });
 
-    let studentActiveView = new URLSearchParams(window.location.search).get('view') === 'schedule' ? 'schedule' : 'home';
+    const initialViewParam = new URLSearchParams(window.location.search).get('view');
+    let studentActiveView = initialViewParam === 'schedule'
+        ? 'schedule'
+        : initialViewParam === 'query'
+            ? 'query'
+            : initialViewParam === 'planner'
+                ? 'planner'
+                : 'home';
     let studentShowOnlyFreeRooms = false;
 
     function isRoleHomeSupported(user) {
@@ -2529,6 +2556,21 @@
     }
     window.isRoleHomeActive = isRoleHomeActive;
     window.isStudentHomeActive = isRoleHomeActive;
+
+    function isTeacherQueryActive() {
+        return getCurrentUser()?.role === 'teacher' && studentActiveView === 'query';
+    }
+    window.isTeacherQueryActive = isTeacherQueryActive;
+
+    function isStudentPlannerActive() {
+        return getCurrentUser()?.role === 'student' && studentActiveView === 'planner';
+    }
+    window.isStudentPlannerActive = isStudentPlannerActive;
+
+    function isQueryOnlyView(user) {
+        return (user?.role === 'student' && studentActiveView !== 'planner') ||
+            (user?.role === 'teacher' && studentActiveView === 'query');
+    }
 
     function syncStudentViewContainers() {
         const user = getCurrentUser();
@@ -2581,6 +2623,16 @@
         const user = getCurrentUser();
         if (!isRoleHomeSupported(user)) return;
         studentActiveView = 'schedule';
+        if (user.role === 'teacher') {
+            activeScheduleFilter = null;
+            syncTeacherScheduleModeUI(user);
+            renderScheduleView(dbCourses, user);
+        } else if (user.role === 'student') {
+            activeScheduleFilter = null;
+            syncStudentScheduleModeUI(user);
+            renderCourseList(dbCourses, user);
+            renderScheduleView(dbCourses, user);
+        }
         syncStudentViewContainers();
         if (calendarInstance) {
             window.setTimeout(() => calendarInstance?.updateSize(), 30);
@@ -2589,6 +2641,41 @@
     }
     window.openRoleScheduleView = openRoleScheduleView;
     window.openStudentScheduleView = openRoleScheduleView;
+
+    function openStudentPlannerView() {
+        const user = getCurrentUser();
+        if (user?.role !== 'student') return;
+        studentActiveView = 'planner';
+        activeScheduleFilter = null;
+        resetForm();
+        syncStudentScheduleModeUI(user);
+        syncStudentViewContainers();
+        renderCourseList(dbStudentPersonalCourses, user);
+        renderScheduleView(dbStudentPersonalCourses, user);
+        if (calendarInstance) {
+            window.setTimeout(() => calendarInstance?.updateSize(), 30);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.openStudentPlannerView = openStudentPlannerView;
+
+    function openTeacherQueryView() {
+        const user = getCurrentUser();
+        if (user?.role !== 'teacher') return;
+        studentActiveView = 'query';
+        activeScheduleFilter = null;
+        if (document.getElementById('calendarFilterType')) {
+            document.getElementById('calendarFilterType').value = 'room';
+        }
+        syncTeacherScheduleModeUI(user);
+        syncStudentViewContainers();
+        renderScheduleView(dbCourses, user);
+        if (calendarInstance) {
+            window.setTimeout(() => calendarInstance?.updateSize(), 30);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.openTeacherQueryView = openTeacherQueryView;
 
     function submitTeacherDraftFromHome(courseId, buttonEl) {
         const course = (dbCourses || []).find(c => Number(c.course_id) === Number(courseId));
@@ -2868,6 +2955,13 @@
 
     function openStudentRoomSchedule(roomId) {
         openStudentScheduleView();
+        const calType = document.getElementById('calendarFilterType');
+        const calRoom = document.getElementById('calendarRoomFilterTarget');
+        if (calType && calRoom) {
+            calType.value = 'room';
+            syncCalendarInlineFilterTargets();
+            calRoom.value = String(roomId);
+        }
         const filterType = document.getElementById('scheduleFilterType');
         const roomSelect = document.getElementById('scheduleRoomFilterTarget');
         const daySelect = document.getElementById('scheduleDayFilterTarget');
@@ -2882,11 +2976,16 @@
 
     function openStudentTeacherFilter() {
         openStudentScheduleView();
+        const calType = document.getElementById('calendarFilterType');
+        if (calType) {
+            calType.value = 'teacher';
+            syncCalendarInlineFilterTargets();
+            document.getElementById('calendarDepartmentFilterTarget')?.focus();
+        }
         const filterType = document.getElementById('scheduleFilterType');
         if (filterType) {
             filterType.value = 'teacher';
             updateScheduleFilterTargets();
-            document.getElementById('scheduleDepartmentFilterTarget')?.focus();
         }
     }
 
@@ -2942,6 +3041,14 @@
         }
         if (matchedTeacherName) {
             openStudentScheduleView();
+            const calType = document.getElementById('calendarFilterType');
+            const calDept = document.getElementById('calendarDepartmentFilterTarget');
+            const calTeacher = document.getElementById('calendarTeacherFilterTarget');
+            if (calType) calType.value = 'teacher';
+            if (calDept) calDept.value = matchedDepartment;
+            syncCalendarInlineFilterTargets();
+            if (calTeacher) calTeacher.value = matchedTeacherName;
+
             document.getElementById('scheduleFilterType').value = 'teacher';
             updateScheduleFilterTargets();
             document.getElementById('scheduleDepartmentFilterTarget').value = matchedDepartment;
@@ -3196,13 +3303,14 @@
         ).join('');
 
         const isStudent = user.role === 'student';
-        document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isStudent);
+        const isQueryMode = isQueryOnlyView(user);
+        document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isQueryMode);
         document.getElementById('adminScheduleFilterCard').style.display =
             user.role === 'admin' ? 'block' : 'none';
         document.getElementById('calendarInlineFilterBar').style.display =
-            user.role === 'admin' || isStudent ? 'block' : 'none';
+            user.role === 'admin' || isQueryMode ? 'block' : 'none';
         const legendItems = document.querySelectorAll('.schedule-status-legend > span');
-        if (!isStudent) {
+        if (!isQueryMode) {
             [0, 1, 2, 3].forEach(index => {
                 if (legendItems[index]) legendItems[index].style.display = '';
             });
@@ -3212,11 +3320,11 @@
 
         const calendarCardTitle = document.getElementById('calendarCardTitle');
         if (calendarCardTitle) {
-            calendarCardTitle.innerHTML = isStudent
+            calendarCardTitle.innerHTML = isQueryMode
                 ? '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表'
                 : '<i class="ic ic-calendar-days" aria-hidden="true"></i>學期排課狀態週課表';
         }
-        setRightTabLabel(0, isStudent ? '查詢教師／教室課表' : '週課表');
+        setRightTabLabel(0, isQueryMode ? '查詢教師／教室課表' : '週課表');
 
         if (user.role === 'admin') {
             document.getElementById('teacherId').required = true;
@@ -3240,42 +3348,9 @@
 
             updateCourseTeacherTargets();
         } else if (isStudent) {
-            document.getElementById('teacherId').required = false;
-            document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
-            document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
-            document.getElementById('teacherSelectGroup').style.display = 'none';
-            document.getElementById('conflictSection').style.display = 'none';
-            document.getElementById('userApprovalButton').style.display = 'none';
-            document.getElementById('moduleMenuDivider').style.display = 'none';
-            document.getElementById('scheduleFilterType').closest('.form-group').style.display = '';
-            document.getElementById('scheduleFilterType').value = 'room';
-            document.getElementById('scheduleDayFilterGroup').style.display = '';
-            document.getElementById('scheduleFilterResults').style.display = 'block';
-            document.getElementById('adminScheduleFilterCard').querySelector('h2').innerHTML = '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表';
-            setRightQueryTabLabel('查詢教師／教室課表');
-            document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>已確認指派課程';
-            document.getElementById('dragHint').textContent = '僅供查看已確認指派的教師課表';
-            activeScheduleFilter = null;
-            document.getElementById('scheduleDepartmentFilterTarget').value = '';
-            document.getElementById('scheduleTeacherFilterTarget').value = '';
-            document.getElementById('scheduleDayFilterTarget').value = 'all';
-            [0, 1, 2, 3].forEach(index => {
-                if (legendItems[index]) legendItems[index].style.display = 'none';
-            });
-            updateScheduleFilterTargets();
+            syncStudentScheduleModeUI(user);
         } else {
-            document.getElementById('teacherId').required = false;
-            document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
-            document.getElementById('temporaryBookingPendingLegend').style.display = 'inline';
-            document.getElementById('teacherSelectGroup').style.display = 'none';
-            document.getElementById('adminScheduleFilterCard').style.display = 'none';
-            document.getElementById('conflictSection').style.display = 'none';
-            document.getElementById('userApprovalButton').style.display = 'none';
-            document.getElementById('moduleMenuDivider').style.display = 'none';
-            document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>我的排課清單';
-            document.getElementById('dragHint').innerHTML = '<i class="ic ic-lock" aria-hidden="true"></i>已指派課程僅供查看；僅預覽課程可拖曳；待指派申請只能取消';
-            document.getElementById('teacherDraftHint').style.display = 'block';
-            document.getElementById('submitBtn').textContent = '加入預覽';
+            syncTeacherScheduleModeUI(user);
         }
 
         await refreshAllViews();
@@ -3614,9 +3689,109 @@
         container.innerHTML = headerHtml + itemsHtml;
     }
 
+    function syncStudentScheduleModeUI(user) {
+        if (!user || user.role !== 'student') return;
+        const isPlanner = isStudentPlannerActive();
+        const legendItems = document.querySelectorAll('.schedule-status-legend > span');
+        document.getElementById('mainAppSection').classList.toggle('student-schedule-view', !isPlanner);
+        document.getElementById('calendarInlineFilterBar').style.display = isPlanner ? 'none' : 'block';
+        document.getElementById('teacherId').required = false;
+        document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
+        document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
+        document.getElementById('teacherSelectGroup').style.display = 'none';
+        document.getElementById('adminScheduleFilterCard').style.display = 'none';
+        document.getElementById('conflictSection').style.display = 'none';
+        document.getElementById('userApprovalButton').style.display = 'none';
+        document.getElementById('moduleMenuDivider').style.display = 'none';
+        const pdfBtn = document.getElementById('downloadStudentSchedulePdfBtn');
+        if (pdfBtn) pdfBtn.style.display = isPlanner ? 'inline-flex' : 'none';
+        [0, 1, 2, 3].forEach(index => {
+            if (legendItems[index]) legendItems[index].style.display = 'none';
+        });
+
+        const calendarCardTitle = document.getElementById('calendarCardTitle');
+        if (isPlanner) {
+            if (calendarCardTitle) {
+                calendarCardTitle.innerHTML = '<i class="ic ic-calendar-days" aria-hidden="true"></i>我的個人週課表';
+            }
+            setRightTabLabel(0, '個人週課表');
+            document.getElementById('formTitle').innerHTML = '<i class="ic ic-plus-circle" aria-hidden="true"></i>新增個人排課';
+            document.getElementById('submitBtn').textContent = '加入排課表';
+            document.getElementById('teacherDraftHint').textContent = '此排課表僅供個人規劃與下載 PDF，不會送出任何排課申請。';
+            document.getElementById('teacherDraftHint').style.display = 'block';
+            document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>我的個人排課清單';
+            document.getElementById('dragHint').innerHTML = '<i class="ic ic-lightbulb" aria-hidden="true"></i>可拖曳或縮放課程調整時段；點擊課程可修改或刪除';
+        } else {
+            if (calendarCardTitle) {
+                calendarCardTitle.innerHTML = '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表';
+            }
+            setRightTabLabel(0, '查詢教師／教室課表');
+            document.getElementById('scheduleFilterType').closest('.form-group').style.display = '';
+            document.getElementById('scheduleFilterType').value = 'room';
+            document.getElementById('scheduleDayFilterGroup').style.display = '';
+            document.getElementById('scheduleFilterResults').style.display = 'block';
+            document.getElementById('adminScheduleFilterCard').querySelector('h2').innerHTML = '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表';
+            setRightQueryTabLabel('查詢教師／教室課表');
+            document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>已確認指派課程';
+            document.getElementById('dragHint').textContent = '僅供查看已確認指派的教師課表';
+            document.getElementById('teacherDraftHint').style.display = 'none';
+            activeScheduleFilter = null;
+            document.getElementById('scheduleDepartmentFilterTarget').value = '';
+            document.getElementById('scheduleTeacherFilterTarget').value = '';
+            document.getElementById('scheduleDayFilterTarget').value = 'all';
+            updateScheduleFilterTargets();
+        }
+    }
+
+    function syncTeacherScheduleModeUI(user) {
+        if (!user || user.role !== 'teacher') return;
+        const isQueryMode = isQueryOnlyView(user);
+        const legendItems = document.querySelectorAll('.schedule-status-legend > span');
+        document.getElementById('mainAppSection').classList.toggle('student-schedule-view', isQueryMode);
+        document.getElementById('calendarInlineFilterBar').style.display = isQueryMode ? 'block' : 'none';
+        const calendarCardTitle = document.getElementById('calendarCardTitle');
+        if (calendarCardTitle) {
+            calendarCardTitle.innerHTML = isQueryMode
+                ? '<i class="ic ic-search" aria-hidden="true"></i>查詢教師或教室課表'
+                : '<i class="ic ic-calendar-days" aria-hidden="true"></i>學期排課狀態週課表';
+        }
+        setRightTabLabel(0, isQueryMode ? '查詢教師／教室課表' : '週課表');
+        document.getElementById('teacherId').required = false;
+        document.getElementById('teacherSelectGroup').style.display = 'none';
+        document.getElementById('adminScheduleFilterCard').style.display = 'none';
+        document.getElementById('conflictSection').style.display = 'none';
+        document.getElementById('userApprovalButton').style.display = 'none';
+        document.getElementById('moduleMenuDivider').style.display = 'none';
+
+        if (isQueryMode) {
+            document.getElementById('temporaryBookingApprovedLegend').style.display = 'none';
+            document.getElementById('temporaryBookingPendingLegend').style.display = 'none';
+            document.getElementById('dragHint').textContent = '僅供查看已確認指派的教師課表';
+            [0, 1, 2, 3].forEach(index => {
+                if (legendItems[index]) legendItems[index].style.display = 'none';
+            });
+            updateScheduleFilterTargets();
+        } else {
+            document.getElementById('temporaryBookingApprovedLegend').style.display = 'inline';
+            document.getElementById('temporaryBookingPendingLegend').style.display = 'inline';
+            [0, 1, 2, 3].forEach(index => {
+                if (legendItems[index]) legendItems[index].style.display = '';
+            });
+            document.getElementById('listTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>我的排課清單';
+            document.getElementById('dragHint').innerHTML = '<i class="ic ic-lock" aria-hidden="true"></i>已指派課程僅供查看；僅預覽課程可拖曳；待指派申請只能取消';
+            document.getElementById('teacherDraftHint').style.display = 'block';
+            document.getElementById('submitBtn').textContent = '加入預覽';
+        }
+    }
+
     function renderScheduleView(courses, user) {
-        let visibleCourses = coursesForUser(courses, user);
-        if ((user.role === 'admin' || user.role === 'student') && activeScheduleFilter) {
+        const isQueryMode = isQueryOnlyView(user);
+        let visibleCourses = (isQueryMode && user.role === 'teacher')
+            ? dbAllAssignedCourses
+            : isStudentPlannerActive()
+                ? dbStudentPersonalCourses
+                : coursesForUser(courses, user);
+        if ((user.role === 'admin' || isQueryMode) && activeScheduleFilter) {
             visibleCourses = visibleCourses.filter(course => {
                 if (activeScheduleFilter.type === 'room' && activeScheduleFilter.value !== 'all') {
                     if (course.room_id !== activeScheduleFilter.value) return false;
@@ -3656,7 +3831,7 @@
             } else {
                 renderConflictList(visibleCourses, activeScheduleFilter?.type || null);
             }
-        } else if (user.role === 'student') {
+        } else if (user.role === 'student' && !isStudentPlannerActive()) {
             renderScheduleFilterResults(visibleCourses);
         }
         renderCalendar(visibleCourses, user);
@@ -3713,6 +3888,31 @@
         }
 
         if (!await loadTemporaryRoomBookings(user)) return;
+        if (user.role === 'teacher') {
+            try {
+                const allAssignedRes = await fetch(`${API_BASE}/schedules/courses?scope=all_assigned`, {
+                    headers: getScheduleAuthHeaders(),
+                    cache: 'no-store'
+                });
+                dbAllAssignedCourses = allAssignedRes.ok ? await allAssignedRes.json() : [];
+            } catch (_) {
+                dbAllAssignedCourses = [];
+            }
+        } else if (user.role === 'student') {
+            dbAllAssignedCourses = [];
+            try {
+                const studentRes = await fetch(`${API_BASE}/schedules/student-courses`, {
+                    headers: getScheduleAuthHeaders(),
+                    cache: 'no-store'
+                });
+                dbStudentPersonalCourses = studentRes.ok ? await studentRes.json() : [];
+            } catch (_) {
+                dbStudentPersonalCourses = [];
+            }
+        } else {
+            dbAllAssignedCourses = [];
+            dbStudentPersonalCourses = [];
+        }
         await loadHomeAnnouncements(user);
         renderCourseList(dbCourses, user);
         renderScheduleView(dbCourses, user);
@@ -3770,26 +3970,46 @@
         const getTeacherLabel = c =>
             (c.teacher_name || teacherById.get(c.teacher_id)?.full_name || `老師ID:${c.teacher_id || ''}`).trim();
 
-        const visibleCourses = user.role === 'admin'
-            ? [...courses].sort((a, b) => {
-                const teacherCmp = getTeacherLabel(a).localeCompare(getTeacherLabel(b), 'zh-Hant');
-                if (teacherCmp !== 0) return teacherCmp;
-                const dayCmp = Number(a.day_of_week) - Number(b.day_of_week);
-                if (dayCmp !== 0) return dayCmp;
-                const timeCmp = String(a.start_time).localeCompare(String(b.start_time));
-                if (timeCmp !== 0) return timeCmp;
-                return String(a.course_name).localeCompare(String(b.course_name), 'zh-Hant');
-            })
-            : courses;
+        const isPlanner = isStudentPlannerActive();
+        const visibleCourses = isPlanner
+            ? dbStudentPersonalCourses
+            : user.role === 'admin'
+                ? [...courses].sort((a, b) => {
+                    const teacherCmp = getTeacherLabel(a).localeCompare(getTeacherLabel(b), 'zh-Hant');
+                    if (teacherCmp !== 0) return teacherCmp;
+                    const dayCmp = Number(a.day_of_week) - Number(b.day_of_week);
+                    if (dayCmp !== 0) return dayCmp;
+                    const timeCmp = String(a.start_time).localeCompare(String(b.start_time));
+                    if (timeCmp !== 0) return timeCmp;
+                    return String(a.course_name).localeCompare(String(b.course_name), 'zh-Hant');
+                })
+                : courses;
 
         if (visibleCourses.length === 0) {
-            container.innerHTML = '<p style="color:#888; font-size:0.9rem;">目前尚無排課資料。</p>';
+            container.innerHTML = isPlanner
+                ? '<p style="color:#888; font-size:0.9rem;">目前尚無個人排課資料，請從「登記排課」加入。</p>'
+                : '<p style="color:#888; font-size:0.9rem;">目前尚無排課資料。</p>';
             return;
         }
 
         container.innerHTML = visibleCourses.map(c => {
             const room = roomById.get(c.room_id);
             const roomLabel = room ? `${room.room_code} ${room.room_name}` : '未指定教室';
+            if (isPlanner) {
+                return `
+                    <div class="course-item">
+                        <div class="course-info">
+                            <h4>${c.course_name}</h4>
+                            <p>${roomLabel}</p>
+                            <p><i class="ic ic-clock" aria-hidden="true"></i>每週<strong>${DAY_NAMES[c.day_of_week]}</strong> (${c.start_time.slice(0,5)} ~ ${c.end_time.slice(0,5)})</p>
+                        </div>
+                        <div style="display:flex; gap:6px; margin-top:8px;">
+                            <button type="button" class="btn-edit" onclick="startEditCourse(${c.course_id})">修改</button>
+                            <button type="button" class="btn-danger" onclick="deleteCourse(${c.course_id})">刪除</button>
+                        </div>
+                    </div>
+                `;
+            }
             const teacherLabel = getTeacherLabel(c);
             const status = {
                 draft: { className: 'status-draft', label: '預覽中（尚未送出）' },
@@ -3800,7 +4020,7 @@
                 <div class="course-item">
                     <div class="course-info">
                         <h4>${c.course_name}</h4>
-                        <p><i class="ic ic-presentation" aria-hidden="true"></i>${teacherLabel} ｜ <i class="ic ic-building" aria-hidden="true"></i>${roomLabel}</p>
+                        <p><i class="ic ic-presentation" aria-hidden="true"></i>${teacherLabel} ｜ ${roomLabel}</p>
                         <p><i class="ic ic-clock" aria-hidden="true"></i>每週<strong>${DAY_NAMES[c.day_of_week]}</strong> (${c.start_time.slice(0,5)} ~ ${c.end_time.slice(0,5)})</p>
                         <span class="status-tag ${status.className}">${status.label}</span>
                     </div>
@@ -4117,41 +4337,49 @@
     function renderCalendar(courses, user) {
         const calendarEl = document.getElementById('calendar');
         const isAdmin = user.role === 'admin';
+        const isQueryMode = isQueryOnlyView(user);
+        const isPlanner = isStudentPlannerActive();
         const roomById = new Map(dbRooms.map(room => [room.room_id, room]));
         const teacherById = new Map(dbTeachers.map(teacher => [teacher.user_id, teacher]));
-        const roomConflictCourseIds = getRoomConflictCourseIds(dbCourses);
+        const roomConflictCourseIds = (!isQueryMode && !isPlanner) ? getRoomConflictCourseIds(dbCourses) : new Set();
 
         const events = courses.flatMap(c => {
             const room = roomById.get(c.room_id);
             const teacher = teacherById.get(c.teacher_id);
             const teacherName = c.teacher_name || teacher?.full_name || '';
-            const hasRoomConflict = roomConflictCourseIds.has(c.course_id);
+            const hasRoomConflict = !isQueryMode && !isPlanner && roomConflictCourseIds.has(c.course_id);
             const statusLabel = {
                 draft: '預覽',
                 requested: '待指派',
                 assigned: '已指派'
             }[c.schedule_status] || '排課';
-            const statusColor = {
-                draft: '#42A5F5',
-                requested: '#FB8C00',
-                assigned: '#735D4C'
-            }[c.schedule_status] || '#9E9E9E';
+            const statusColor = isPlanner
+                ? '#735D4C'
+                : ({
+                    draft: '#42A5F5',
+                    requested: '#FB8C00',
+                    assigned: '#735D4C'
+                }[c.schedule_status] || '#9E9E9E');
             const parityTag = c.week_parity === 'odd' ? '（單數週）' : (c.week_parity === 'even' ? '（雙數週）' : '');
-            const baseTitle = user.role === 'student'
-                ? `[${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`
-                : `[${statusLabel}] [${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`;
+            const baseTitle = isPlanner
+                ? `[${room?.room_code || '未定'}] ${c.course_name}${parityTag}`
+                : isQueryMode
+                    ? `[${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`
+                    : `[${statusLabel}] [${room?.room_code || '未定'}] ${c.course_name}${parityTag} (${teacherName})`;
             const baseEvent = {
                 title: baseTitle,
                 extendedProps: { courseId: c.course_id },
                 backgroundColor: hasRoomConflict ? '#E53935' : statusColor,
                 borderColor: hasRoomConflict ? '#B71C1C' : 'transparent',
-                classNames: c.schedule_status === 'assigned'
-                    ? (isAdmin || user.role === 'student'
-                        ? ['schedule-readonly']
-                        : ['schedule-equipment-event'])
-                    : [],
-                editable: isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'),
-                durationEditable: c.schedule_status !== 'assigned'
+                classNames: isPlanner
+                    ? []
+                    : c.schedule_status === 'assigned'
+                        ? (isAdmin || isQueryMode
+                            ? ['schedule-readonly']
+                            : ['schedule-equipment-event'])
+                        : [],
+                editable: isPlanner || (!isQueryMode && (isAdmin || (c.schedule_status !== 'assigned' && c.schedule_status === 'draft'))),
+                durationEditable: isPlanner || (!isQueryMode && c.schedule_status !== 'assigned')
             };
             if (c.week_parity === 'odd' || c.week_parity === 'even') {
                 return expandParityCourseEvents(c, baseEvent);
@@ -4166,7 +4394,7 @@
                 endTime: c.end_time
             }];
         });
-        if (!isAdmin) {
+        if (!isAdmin && !isQueryMode && !isPlanner) {
             events.push(...dbTemporaryRoomBookings.map(booking => {
                 const isApproved = booking.review_status === 'approved';
                 const itemLabel = Array.isArray(booking.borrowed_items) && booking.borrowed_items.length
@@ -4238,12 +4466,19 @@
 
     function handleCalendarEventClick(info) {
         const courseId = Number(info.event.extendedProps?.courseId ?? info.event.id);
-        const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
+        const isPlanner = isStudentPlannerActive();
+        const courseList = isPlanner ? dbStudentPersonalCourses : dbCourses;
+        const course = courseList.find(item => item.course_id === courseId);
         if (!course || !user) return;
         info.jsEvent.preventDefault();
         restoreSelectedCalendarEvent();
-        if (user.role === 'student') return;
+        if (isPlanner) {
+            selectedCalendarEventElement = info.el;
+            openCourseSubmitModal(course, info.el, 'personal');
+            return;
+        }
+        if (isQueryOnlyView(user)) return;
 
         selectedCalendarEventElement = info.el;
         if (user.role === 'admin') {
@@ -4292,10 +4527,12 @@
 
     async function handleCalendarDragOrResize(info, preservePeriodCount) {
         const courseId = Number(info.event.extendedProps?.courseId ?? info.event.id);
-        const course = dbCourses.find(item => item.course_id === courseId);
         const user = getCurrentUser();
-        if (!course || (course.schedule_status === 'assigned' && user?.role !== 'admin') ||
-            (user?.role === 'teacher' && course.schedule_status !== 'draft')) {
+        const isPlanner = isStudentPlannerActive();
+        const courseList = isPlanner ? dbStudentPersonalCourses : dbCourses;
+        const course = courseList.find(item => item.course_id === courseId);
+        if (!course || (!isPlanner && ((course.schedule_status === 'assigned' && user?.role !== 'admin') ||
+            (user?.role === 'teacher' && course.schedule_status !== 'draft')))) {
             info.revert();
             return;
         }
@@ -4351,7 +4588,13 @@
         const newStart = snappedStart.toTimeString().slice(0, 8);
         const newEnd = snappedEnd.toTimeString().slice(0, 8);
 
-        if (course.schedule_status === 'assigned') {
+        if (overlapsLunchBreak(newStart, newEnd)) {
+            info.revert();
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
+
+        if (!isPlanner && course.schedule_status === 'assigned') {
             const conflictMessage = findAssignedScheduleConflict(
                 {
                     ...course,
@@ -4381,7 +4624,10 @@
         }
 
         try {
-            const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+            const endpoint = isPlanner
+                ? `${API_BASE}/schedules/student-courses/${courseId}`
+                : `${API_BASE}/schedules/courses/${courseId}`;
+            const response = await fetch(endpoint, {
                 method: 'PUT',
                 headers: getScheduleAuthHeaders(true),
                 body: JSON.stringify({
@@ -4403,8 +4649,8 @@
                 course.end_time = newEnd;
             }
 
-            renderCourseList(dbCourses, user);
-            renderScheduleView(dbCourses, user);
+            renderCourseList(isPlanner ? dbStudentPersonalCourses : dbCourses, user);
+            renderScheduleView(isPlanner ? dbStudentPersonalCourses : dbCourses, user);
         } catch (error) {
             info.revert();
             if (error.status === 409) {
@@ -4438,15 +4684,18 @@
 
         const isPreview = actionStatus === 'draft';
         const isRequested = actionStatus === 'requested';
+        const isPersonal = actionStatus === 'personal';
         document.getElementById('courseSubmitTitle').textContent =
-            isPreview ? '確認送出排課申請' : '待指派申請';
-        document.getElementById('courseSubmitDescription').textContent = isPreview
-            ? '確認後會將這筆課程申請送交管理員審核與排課；點擊視窗外空白處即可取消。'
-            : '這筆申請尚待管理員指派，目前只能取消登記，無法修改或拖曳；點擊視窗外空白處即可關閉。';
+            isPersonal ? '管理個人排課' : isPreview ? '確認送出排課申請' : '待指派申請';
+        document.getElementById('courseSubmitDescription').textContent = isPersonal
+            ? '可修改或刪除此筆個人排課；此課表僅供個人檢視與規劃，不會送出任何申請。'
+            : isPreview
+                ? '確認後會將這筆課程申請送交管理員審核與排課；點擊視窗外空白處即可取消。'
+                : '這筆申請尚待管理員指派，目前只能取消登記，無法修改或拖曳；點擊視窗外空白處即可關閉。';
         document.getElementById('courseActionDeleteButton').textContent =
-            isPreview ? '刪除預覽' : isRequested ? '刪除申請' : '刪除課程';
+            isPersonal ? '刪除課程' : isPreview ? '刪除預覽' : isRequested ? '刪除申請' : '刪除課程';
         document.getElementById('courseActionEditButton').textContent =
-            isPreview ? '修改預覽' : isRequested ? '修改申請' : '修改課程';
+            isPersonal ? '修改課程' : isPreview ? '修改預覽' : isRequested ? '修改申請' : '修改課程';
         document.getElementById('courseActionEditButton').style.display =
             isRequested ? 'none' : '';
         document.getElementById('confirmCourseSubmitButton').style.display =
@@ -4498,8 +4747,9 @@
     document.addEventListener('click', handleScheduleBlankClick);
 
     function editCourseFromSubmitModal() {
-        if (pendingCourseSubmissionId === null || pendingCourseActionStatus !== 'draft') return;
-        const course = dbCourses.find(item => item.course_id === pendingCourseSubmissionId);
+        if (pendingCourseSubmissionId === null || !['draft', 'personal'].includes(pendingCourseActionStatus)) return;
+        const courseList = pendingCourseActionStatus === 'personal' ? dbStudentPersonalCourses : dbCourses;
+        const course = courseList.find(item => item.course_id === pendingCourseSubmissionId);
         const returnFocusElement = courseSubmitReturnFocus;
         closeCourseSubmitModal(null, false);
         if (course) openCourseEditModal(course, returnFocusElement);
@@ -4887,6 +5137,10 @@
             alert('結束時間必須晚於開始時間！');
             return;
         }
+        if (overlapsLunchBreak(payload.start_time, payload.end_time)) {
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
 
         const buttons = Array.from(document.querySelectorAll('#adminCourseEditForm button'));
         buttons.forEach(button => { button.disabled = true; });
@@ -4937,6 +5191,11 @@
         if (adminCourseModalCourseId === null || isSavingAdminCourse) return;
         const course = dbCourses.find(item => item.course_id === adminCourseModalCourseId);
         if (!course || course.schedule_status !== 'requested') return;
+
+        if (overlapsLunchBreak(course.start_time, course.end_time)) {
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
 
         const conflictMessage = findAssignedScheduleConflict(course, course.course_id);
         if (conflictMessage) {
@@ -4996,26 +5255,34 @@
             alert('結束時間必須晚於開始時間！');
             return;
         }
+        if (overlapsLunchBreak(payload.start_time, payload.end_time)) {
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
 
         const buttons = Array.from(document.querySelectorAll('#courseEditForm button'));
         buttons.forEach(button => { button.disabled = true; });
         isSavingCourseEdit = true;
         let changesSaved = false;
         try {
-            const updateResponse = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+            const isPlanner = isStudentPlannerActive();
+            const updateUrl = isPlanner
+                ? `${API_BASE}/schedules/student-courses/${courseId}`
+                : `${API_BASE}/schedules/courses/${courseId}`;
+            const updateResponse = await fetch(updateUrl, {
                 method: 'PUT',
                 headers: getScheduleAuthHeaders(true),
                 body: JSON.stringify(payload)
             });
             if (!updateResponse.ok) {
                 const error = await updateResponse.json();
-                throw new Error(error.detail || '更新申請失敗');
+                throw new Error(error.detail || '更新失敗');
             }
             changesSaved = true;
 
             closeCourseEditModal(null, true);
             await refreshAllViews();
-            alert(editStatus === 'draft' ? '預覽課程已更新。' : '已送出申請已更新。');
+            alert(isPlanner ? '個人排課已更新。' : (editStatus === 'draft' ? '預覽課程已更新。' : '已送出申請已更新。'));
         } catch (error) {
             if (changesSaved) {
                 try {
@@ -5070,11 +5337,13 @@
     async function handleSaveCourse(e) {
         e.preventDefault();
         const user = getCurrentUser();
+        const isPlanner = isStudentPlannerActive();
         const editId = document.getElementById('editCourseId').value;
+        const courseList = isPlanner ? dbStudentPersonalCourses : dbCourses;
         const editingCourse = editId
-            ? dbCourses.find(course => String(course.course_id) === String(editId))
+            ? courseList.find(course => String(course.course_id) === String(editId))
             : null;
-        if (editingCourse?.schedule_status === 'assigned') {
+        if (!isPlanner && editingCourse?.schedule_status === 'assigned') {
             alert('已指派課程僅供查看，無法修改。');
             return;
         }
@@ -5083,26 +5352,40 @@
             return;
         }
 
-        const payload = {
-            course_name: document.getElementById('courseName').value.trim(),
-            teacher_name: user.role === 'admin'
-                ? document.getElementById('teacherId').value
-                : user.full_name,
-            teacher_id: user.role === 'admin'
-                ? (dbTeachers.find(teacher => teacher.full_name === document.getElementById('teacherId').value)?.user_id || null)
-                : user.user_id,
-            room_id: Number(document.getElementById('roomId').value),
-            semester_code: document.getElementById('semesterCode').value,
-            week_parity: document.getElementById('weekParity').value,
-            day_of_week: Number(document.getElementById('dayOfWeek').value),
-            start_time: document.getElementById('startTime').value + ':00',
-            end_time: document.getElementById('endTime').value + ':00'
-        };
+        const payload = isPlanner
+            ? {
+                course_name: document.getElementById('courseName').value.trim(),
+                room_id: Number(document.getElementById('roomId').value) || null,
+                semester_code: document.getElementById('semesterCode').value,
+                week_parity: document.getElementById('weekParity').value,
+                day_of_week: Number(document.getElementById('dayOfWeek').value),
+                start_time: document.getElementById('startTime').value + ':00',
+                end_time: document.getElementById('endTime').value + ':00'
+            }
+            : {
+                course_name: document.getElementById('courseName').value.trim(),
+                teacher_name: user.role === 'admin'
+                    ? document.getElementById('teacherId').value
+                    : user.full_name,
+                teacher_id: user.role === 'admin'
+                    ? (dbTeachers.find(teacher => teacher.full_name === document.getElementById('teacherId').value)?.user_id || null)
+                    : user.user_id,
+                room_id: Number(document.getElementById('roomId').value),
+                semester_code: document.getElementById('semesterCode').value,
+                week_parity: document.getElementById('weekParity').value,
+                day_of_week: Number(document.getElementById('dayOfWeek').value),
+                start_time: document.getElementById('startTime').value + ':00',
+                end_time: document.getElementById('endTime').value + ':00'
+            };
         if (payload.start_time >= payload.end_time) {
             alert('結束時間必須晚於開始時間！');
             return;
         }
-        if (user.role === 'admin' && !editId) {
+        if (overlapsLunchBreak(payload.start_time, payload.end_time)) {
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
+        if (!isPlanner && user.role === 'admin' && !editId) {
             const conflictMessage = findAssignedScheduleConflict(payload);
             if (conflictMessage) {
                 showCenteredNotice(conflictMessage, '因衝突無法排課');
@@ -5110,7 +5393,8 @@
             }
         }
 
-        const url = editId ? `${API_BASE}/schedules/courses/${editId}` : `${API_BASE}/schedules/courses`;
+        const baseEndpoint = isPlanner ? `${API_BASE}/schedules/student-courses` : `${API_BASE}/schedules/courses`;
+        const url = editId ? `${baseEndpoint}/${editId}` : baseEndpoint;
         const method = editId ? 'PUT' : 'POST';
 
         const res = await fetch(url, {
@@ -5134,10 +5418,12 @@
     }
 
     function startEditCourse(courseId) {
-        const course = dbCourses.find(c => c.course_id === courseId);
+        const isPlanner = isStudentPlannerActive();
+        const courseList = isPlanner ? dbStudentPersonalCourses : dbCourses;
+        const course = courseList.find(c => c.course_id === courseId);
         if (!course) return;
         const user = getCurrentUser();
-        if (course.schedule_status === 'assigned') {
+        if (!isPlanner && course.schedule_status === 'assigned') {
             alert('已指派課程僅供查看，無法修改。');
             return;
         }
@@ -5166,31 +5452,40 @@
         }
 
         document.getElementById('formTitle').innerHTML = '<i class="ic ic-pencil" aria-hidden="true"></i>修改排課資料';
-        document.getElementById('submitBtn').textContent = user.role === 'admin'
-            ? '儲存申請資料'
-            : (course.schedule_status === 'draft' ? '更新預覽' : '更新已送出申請');
+        document.getElementById('submitBtn').textContent = isPlanner
+            ? '儲存修改'
+            : user.role === 'admin'
+                ? '儲存申請資料'
+                : (course.schedule_status === 'draft' ? '更新預覽' : '更新已送出申請');
         document.getElementById('cancelEditBtn').style.display = 'inline-block';
     }
 
     async function deleteCourse(courseId, modalStatus = null, closeAdminModalAfterDelete = false, skipConfirmation = false) {
-        const course = dbCourses.find(item => item.course_id === courseId);
+        const isPlanner = isStudentPlannerActive();
+        const courseList = isPlanner ? dbStudentPersonalCourses : dbCourses;
+        const course = courseList.find(item => item.course_id === courseId);
         const user = getCurrentUser();
-        if (course?.schedule_status === 'assigned' && user?.role !== 'admin') {
+        if (!isPlanner && course?.schedule_status === 'assigned' && user?.role !== 'admin') {
             alert('已指派課程僅供查看，無法刪除。');
             return;
         }
 
         if (!skipConfirmation) {
-            const confirmation = modalStatus === 'draft'
-                ? '確定要刪除這筆預覽課程嗎？'
-                : modalStatus === 'requested'
-                    ? '確定要刪除這筆待指派申請嗎？'
-                    : '確定要刪除這筆排課資料嗎？';
+            const confirmation = isPlanner
+                ? '確定要刪除這筆個人排課嗎？'
+                : modalStatus === 'draft'
+                    ? '確定要刪除這筆預覽課程嗎？'
+                    : modalStatus === 'requested'
+                        ? '確定要刪除這筆待指派申請嗎？'
+                        : '確定要刪除這筆排課資料嗎？';
             const confirmed = await showCenteredConfirm(confirmation, '確認刪除課程');
             if (!confirmed) return;
         }
 
-        const response = await fetch(`${API_BASE}/schedules/courses/${courseId}`, {
+        const deleteUrl = isPlanner
+            ? `${API_BASE}/schedules/student-courses/${courseId}`
+            : `${API_BASE}/schedules/courses/${courseId}`;
+        const response = await fetch(deleteUrl, {
             method: 'DELETE',
             headers: getScheduleAuthHeaders()
         });
@@ -5214,15 +5509,230 @@
         document.getElementById('dayOfWeek').value = '3';
         startTimeSelect.value = '09:10';
         endTimeSelect.value = '12:00';
-        document.getElementById('formTitle').innerHTML = '<i class="ic ic-plus-circle" aria-hidden="true"></i>登記 / 新增學期排課';
+        document.getElementById('formTitle').innerHTML = isStudentPlannerActive()
+            ? '<i class="ic ic-plus-circle" aria-hidden="true"></i>新增個人排課'
+            : '<i class="ic ic-plus-circle" aria-hidden="true"></i>登記 / 新增學期排課';
         const user = getCurrentUser();
-        if (user?.role === 'admin') {
+        if (isStudentPlannerActive()) {
+            document.getElementById('submitBtn').textContent = '加入排課表';
+        } else if (user?.role === 'admin') {
             document.getElementById('submitBtn').textContent = '新增並指派課程';
             updateCourseTeacherTargets();
         } else {
             document.getElementById('submitBtn').textContent = '加入預覽';
         }
         document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    function buildPdfFromJpegDataUrl(jpegDataUrl, imgWidth, imgHeight) {
+        const base64 = jpegDataUrl.split(',')[1];
+        const binStr = atob(base64);
+        const imgBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) imgBytes[i] = binStr.charCodeAt(i);
+
+        const pageW = '841.89';
+        const pageH = '595.28';
+        const contentStream = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q\n`;
+        const enc = new TextEncoder();
+        const chunks = [];
+        const offsets = [];
+        let length = 0;
+
+        const pushStr = s => {
+            const b = enc.encode(s);
+            chunks.push(b);
+            length += b.length;
+        };
+        const pushBytes = b => {
+            chunks.push(b);
+            length += b.length;
+        };
+
+        pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+        offsets.push(length);
+        pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+        offsets.push(length);
+        pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+        offsets.push(length);
+        pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+
+        offsets.push(length);
+        pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgWidth} /Height ${imgHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+        pushBytes(imgBytes);
+        pushStr('\nendstream\nendobj\n');
+
+        offsets.push(length);
+        pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+        const xrefStart = length;
+        pushStr(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`);
+        for (const off of offsets) {
+            pushStr(`${String(off).padStart(10, '0')} 00000 n \n`);
+        }
+        pushStr(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+        return new Blob(chunks, { type: 'application/pdf' });
+    }
+
+    function downloadStudentSchedulePdf() {
+        const user = getCurrentUser();
+        if (!user || user.role !== 'student') return;
+
+        const W = 2480;
+        const H = 1754;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, W, H);
+
+        const padX = 90;
+        const headerY = 72;
+        ctx.fillStyle = '#3E3128';
+        ctx.font = 'bold 44px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+        ctx.fillText('國立暨南國際大學 管理學院 — 個人排課表', padX, headerY + 38);
+
+        ctx.fillStyle = '#6E5E52';
+        ctx.font = '26px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+        const nowStr = new Date().toLocaleDateString('zh-TW');
+        ctx.fillText(`學生：${user.full_name || ''}　｜　匯出日期：${nowStr}（僅供個人規劃檢視）`, padX, headerY + 84);
+
+        const slots = [
+            { code: 'a', start: '08:10', end: '09:00' },
+            { code: 'b', start: '09:10', end: '10:00' },
+            { code: 'c', start: '10:10', end: '11:00' },
+            { code: 'd', start: '11:10', end: '12:00' },
+            { code: 'z', start: '12:00', end: '13:30', lunch: true },
+            { code: 'e', start: '13:30', end: '14:20' },
+            { code: 'f', start: '14:30', end: '15:20' },
+            { code: 'g', start: '15:30', end: '16:20' },
+            { code: 'h', start: '16:30', end: '17:20' },
+            { code: 'i', start: '17:30', end: '18:20' },
+            { code: 'j', start: '18:30', end: '19:20' },
+            { code: 'k', start: '19:30', end: '20:20' },
+            { code: 'l', start: '20:30', end: '21:20' },
+            { code: 'm', start: '21:30', end: '22:20' }
+        ];
+        const days = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+        const tableX = padX;
+        const tableY = 190;
+        const tableW = W - padX * 2;
+        const tableH = H - tableY - 70;
+        const timeColW = 190;
+        const dayColW = (tableW - timeColW) / 7;
+        const headRowH = 62;
+        const rowH = (tableH - headRowH) / slots.length;
+
+        // Header row
+        ctx.fillStyle = '#EFE8D8';
+        ctx.fillRect(tableX, tableY, tableW, headRowH);
+        ctx.strokeStyle = '#C9BDA8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tableX, tableY, tableW, tableH);
+
+        ctx.fillStyle = '#3E3128';
+        ctx.font = 'bold 26px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('節次 / 時間', tableX + timeColW / 2, tableY + headRowH / 2);
+        days.forEach((day, dIdx) => {
+            const cx = tableX + timeColW + dIdx * dayColW;
+            ctx.beginPath();
+            ctx.moveTo(cx, tableY);
+            ctx.lineTo(cx, tableY + tableH);
+            ctx.stroke();
+            ctx.fillText(day, cx + dayColW / 2, tableY + headRowH / 2);
+        });
+
+        // Rows
+        slots.forEach((slot, rIdx) => {
+            const ry = tableY + headRowH + rIdx * rowH;
+            if (slot.lunch) {
+                ctx.fillStyle = '#E6F4FA';
+                ctx.fillRect(tableX, ry, tableW, rowH);
+            }
+            ctx.strokeStyle = '#D8CFC0';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(tableX, ry);
+            ctx.lineTo(tableX + tableW, ry);
+            ctx.stroke();
+
+            ctx.fillStyle = '#4A3B32';
+            ctx.font = 'bold 22px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+            ctx.fillText(slot.lunch ? 'z 節（午休）' : `${slot.code} 節`, tableX + timeColW / 2, ry + rowH * 0.36);
+            ctx.fillStyle = '#76675F';
+            ctx.font = '20px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+            ctx.fillText(`${slot.start}–${slot.end}`, tableX + timeColW / 2, ry + rowH * 0.72);
+        });
+
+        // Draw courses
+        const roomById = new Map(dbRooms.map(r => [r.room_id, r]));
+        const toMin = t => {
+            const [hh, mm] = String(t || '00:00').slice(0, 5).split(':').map(Number);
+            return hh * 60 + mm;
+        };
+
+        for (const c of dbStudentPersonalCourses) {
+            const dIdx = Number(c.day_of_week) - 1;
+            if (dIdx < 0 || dIdx > 6) continue;
+            const cStart = toMin(c.start_time);
+            const cEnd = toMin(c.end_time);
+
+            let firstRow = -1;
+            let lastRow = -1;
+            slots.forEach((slot, idx) => {
+                if (slot.lunch) return;
+                const sStart = toMin(slot.start);
+                const sEnd = toMin(slot.end);
+                if (sStart < cEnd && sEnd > cStart) {
+                    if (firstRow === -1) firstRow = idx;
+                    lastRow = idx;
+                }
+            });
+            if (firstRow === -1) continue;
+
+            const bx = tableX + timeColW + dIdx * dayColW + 6;
+            const by = tableY + headRowH + firstRow * rowH + 4;
+            const bw = dayColW - 12;
+            const bh = (lastRow - firstRow + 1) * rowH - 8;
+
+            ctx.fillStyle = '#735D4C';
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 10);
+            ctx.fill();
+
+            const room = roomById.get(c.room_id);
+            const roomCode = room?.room_code || '未定';
+            const parityTag = c.week_parity === 'odd' ? '（單）' : (c.week_parity === 'even' ? '（雙）' : '');
+            const line1 = `${c.course_name}${parityTag}`;
+            const line2 = `[${roomCode}] ${String(c.start_time).slice(0, 5)}–${String(c.end_time).slice(0, 5)}`;
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 22px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+            ctx.fillText(line1.slice(0, 14), bx + bw / 2, by + bh / 2 - 14, bw - 14);
+            ctx.font = '19px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+            ctx.fillStyle = '#F5EDE2';
+            ctx.fillText(line2, bx + bw / 2, by + bh / 2 + 18, bw - 14);
+        }
+
+        const jpegUrl = canvas.toDataURL('image/jpeg', 0.94);
+        const pdfBlob = buildPdfFromJpegDataUrl(jpegUrl, W, H);
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `個人排課表_${(user.full_name || 'student').replace(/\s+/g, '_')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
     }
 
     checkAuthAndRender();

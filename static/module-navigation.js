@@ -140,6 +140,32 @@
     });
     panel.appendChild(homeLink);
 
+    const studentPlannerLink = document.createElement('a');
+    studentPlannerLink.id = 'moduleStudentPlannerLink';
+    studentPlannerLink.className = 'module-menu-link';
+    studentPlannerLink.href = '/?view=planner';
+    studentPlannerLink.style.display = 'none';
+    const spIcon = document.createElement('span');
+    spIcon.className = 'module-menu-icon';
+    spIcon.setAttribute('aria-hidden', 'true');
+    spIcon.innerHTML = '<i class="ic ic-calendar-days ic-only"></i>';
+    const spLabel = document.createElement('span');
+    spLabel.textContent = '排課表';
+    studentPlannerLink.append(spIcon, spLabel);
+    studentPlannerLink.addEventListener('click', event => {
+        const role = getCurrentUser()?.role;
+        if (
+            window.location.pathname === '/' &&
+            role === 'student' &&
+            typeof window.openStudentPlannerView === 'function'
+        ) {
+            event.preventDefault();
+            closeModuleMenu();
+            window.openStudentPlannerView();
+        }
+    });
+    panel.appendChild(studentPlannerLink);
+
     const modules = [
         { href: '/', icon: 'calendar', label: '學期課程排課' },
         { href: '/rooms', icon: 'building', label: '管院空間查詢' },
@@ -179,6 +205,36 @@
             link.setAttribute('aria-current', 'page');
         }
         panel.appendChild(link);
+    }
+
+    const scheduleQueryLink = document.createElement('a');
+    scheduleQueryLink.id = 'moduleScheduleQueryLink';
+    scheduleQueryLink.className = 'module-menu-link';
+    scheduleQueryLink.href = '/?view=query';
+    scheduleQueryLink.style.display = 'none';
+    const sqIcon = document.createElement('span');
+    sqIcon.className = 'module-menu-icon';
+    sqIcon.setAttribute('aria-hidden', 'true');
+    sqIcon.innerHTML = '<i class="ic ic-search ic-only"></i>';
+    const sqLabel = document.createElement('span');
+    sqLabel.textContent = '課表查詢';
+    scheduleQueryLink.append(sqIcon, sqLabel);
+    scheduleQueryLink.addEventListener('click', event => {
+        const role = getCurrentUser()?.role;
+        if (
+            window.location.pathname === '/' &&
+            role === 'teacher' &&
+            typeof window.openTeacherQueryView === 'function'
+        ) {
+            event.preventDefault();
+            closeModuleMenu();
+            window.openTeacherQueryView();
+        }
+    });
+    if (scheduleModuleLink?.nextSibling) {
+        panel.insertBefore(scheduleQueryLink, scheduleModuleLink.nextSibling);
+    } else {
+        panel.appendChild(scheduleQueryLink);
     }
 
     const announcementLink = document.createElement('a');
@@ -348,21 +404,49 @@
         if (scheduleModuleLabel) {
             scheduleModuleLabel.textContent = isStudent ? '課表查詢' : '學期課程排課';
         }
+        scheduleQueryLink.style.display = isTeacher ? 'flex' : 'none';
+        studentPlannerLink.style.display = isStudent ? 'flex' : 'none';
         if (window.location.pathname === '/') {
             if (hasHome) {
                 const homeActive = typeof window.isRoleHomeActive === 'function'
                     ? window.isRoleHomeActive()
-                    : new URLSearchParams(window.location.search).get('view') !== 'schedule';
+                    : !['schedule', 'query', 'planner'].includes(new URLSearchParams(window.location.search).get('view') || '');
+                const teacherQueryActive = isTeacher && (
+                    typeof window.isTeacherQueryActive === 'function'
+                        ? window.isTeacherQueryActive()
+                        : new URLSearchParams(window.location.search).get('view') === 'query'
+                );
+                const studentPlannerActive = isStudent && (
+                    typeof window.isStudentPlannerActive === 'function'
+                        ? window.isStudentPlannerActive()
+                        : new URLSearchParams(window.location.search).get('view') === 'planner'
+                );
                 if (homeActive) {
                     homeLink.setAttribute('aria-current', 'page');
                     scheduleModuleLink?.removeAttribute('aria-current');
+                    scheduleQueryLink.removeAttribute('aria-current');
+                    studentPlannerLink.removeAttribute('aria-current');
+                } else if (studentPlannerActive) {
+                    homeLink.removeAttribute('aria-current');
+                    scheduleModuleLink?.removeAttribute('aria-current');
+                    scheduleQueryLink.removeAttribute('aria-current');
+                    studentPlannerLink.setAttribute('aria-current', 'page');
+                } else if (teacherQueryActive) {
+                    homeLink.removeAttribute('aria-current');
+                    scheduleModuleLink?.removeAttribute('aria-current');
+                    scheduleQueryLink.setAttribute('aria-current', 'page');
+                    studentPlannerLink.removeAttribute('aria-current');
                 } else {
                     homeLink.removeAttribute('aria-current');
                     scheduleModuleLink?.setAttribute('aria-current', 'page');
+                    scheduleQueryLink.removeAttribute('aria-current');
+                    studentPlannerLink.removeAttribute('aria-current');
                 }
             } else {
                 homeLink.removeAttribute('aria-current');
                 scheduleModuleLink?.setAttribute('aria-current', 'page');
+                scheduleQueryLink.removeAttribute('aria-current');
+                studentPlannerLink.removeAttribute('aria-current');
             }
         }
         const display = isAdmin ? 'flex' : 'none';

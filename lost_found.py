@@ -33,6 +33,8 @@ def ensure_lost_found_table(cur) -> None:
             image_url TEXT NOT NULL DEFAULT '',
             status VARCHAR(20) NOT NULL DEFAULT 'open',
             claimed_note VARCHAR(200) NOT NULL DEFAULT '',
+            claimer_student_id VARCHAR(60) NOT NULL DEFAULT '',
+            claimer_name VARCHAR(100) NOT NULL DEFAULT '',
             created_by INT REFERENCES users(user_id) ON DELETE SET NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             claimed_at TIMESTAMP
@@ -41,6 +43,8 @@ def ensure_lost_found_table(cur) -> None:
     )
     cur.execute("ALTER TABLE lost_found_items ADD COLUMN IF NOT EXISTS category VARCHAR(60) NOT NULL DEFAULT '其他物品'")
     cur.execute("ALTER TABLE lost_found_items ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''")
+    cur.execute("ALTER TABLE lost_found_items ADD COLUMN IF NOT EXISTS claimer_student_id VARCHAR(60) NOT NULL DEFAULT ''")
+    cur.execute("ALTER TABLE lost_found_items ADD COLUMN IF NOT EXISTS claimer_name VARCHAR(100) NOT NULL DEFAULT ''")
 
 
 class CreateLostFoundRequest(BaseModel):
@@ -56,10 +60,13 @@ class CreateLostFoundRequest(BaseModel):
 class UpdateLostFoundStatusRequest(BaseModel):
     status: str
     claimed_note: str = ""
+    claimer_student_id: str = ""
+    claimer_name: str = ""
 
 
 @router.get("")
 def list_lost_found(current_user: dict = Depends(get_current_user)):
+    is_admin = current_user.get("role") == "admin"
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             ensure_lost_found_table(cur)
@@ -76,8 +83,11 @@ def list_lost_found(current_user: dict = Depends(get_current_user)):
                     l.image_url,
                     l.status,
                     l.claimed_note,
+                    l.claimer_student_id,
+                    l.claimer_name,
                     COALESCE(u.full_name, '管理員') AS author_name,
-                    TO_CHAR(l.created_at, 'MM/DD') AS date_label,
+                    TO_CHAR(l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'MM/DD') AS date_label,
+                    TO_CHAR(l.claimed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS claimed_at_label,
                     l.created_at,
                     l.claimed_at
                 FROM lost_found_items l
@@ -90,6 +100,11 @@ def list_lost_found(current_user: dict = Depends(get_current_user)):
             )
             rows = cur.fetchall()
             conn.commit()
+    if not is_admin:
+        for row in rows:
+            row["claimer_student_id"] = ""
+            row["claimer_name"] = ""
+            row["claimed_note"] = ""
     return {"items": rows}
 
 
@@ -139,7 +154,10 @@ def create_lost_found(
                     image_url,
                     status,
                     claimed_note,
-                    TO_CHAR(created_at, 'MM/DD') AS date_label,
+                    claimer_student_id,
+                    claimer_name,
+                    TO_CHAR(created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'MM/DD') AS date_label,
+                    TO_CHAR(claimed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS claimed_at_label,
                     created_at,
                     claimed_at
                 """,
@@ -163,7 +181,17 @@ def update_lost_found_status(
     if data.status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail="狀態無效")
 
-    claimed_note = (data.claimed_note or "").strip() if data.status == "claimed" else ""
+    if data.status == "claimed":
+        claimer_student_id = (data.claimer_student_id or "").strip()
+        claimer_name = (data.claimer_name or "").strip()
+        if not claimer_student_id or not claimer_name:
+            raise HTTPException(status_code=400, detail="請輸入領取人的學號與姓名")
+        claimed_note = (data.claimed_note or "").strip() or f"{claimer_student_id} {claimer_name}"
+    else:
+        claimer_student_id = ""
+        claimer_name = ""
+        claimed_note = ""
+
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             ensure_lost_found_table(cur)
@@ -172,11 +200,20 @@ def update_lost_found_status(
                 UPDATE lost_found_items
                 SET status = %s,
                     claimed_note = %s,
+                    claimer_student_id = %s,
+                    claimer_name = %s,
                     claimed_at = CASE WHEN %s = 'claimed' THEN CURRENT_TIMESTAMP ELSE NULL END
                 WHERE item_id = %s
-                RETURNING item_id, status, claimed_note, claimed_at
+                RETURNING
+                    item_id,
+                    status,
+                    claimed_note,
+                    claimer_student_id,
+                    claimer_name,
+                    TO_CHAR(claimed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS claimed_at_label,
+                    claimed_at
                 """,
-                (data.status, claimed_note, data.status, item_id),
+                (data.status, claimed_note, claimer_student_id, claimer_name, data.status, item_id),
             )
             updated = cur.fetchone()
             conn.commit()
