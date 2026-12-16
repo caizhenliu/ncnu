@@ -391,6 +391,41 @@
             margin-bottom: 14px;
         }
 
+        .lf-claim-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .lf-records-table-wrap {
+            overflow-x: auto;
+        }
+
+        .lf-records-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .lf-records-table th,
+        .lf-records-table td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #EFE8D8;
+            white-space: nowrap;
+        }
+
+        .lf-records-table th {
+            color: #5D4D44;
+            font-weight: 700;
+            background: #FAF7F0;
+        }
+
+        .lf-records-table tbody tr:hover {
+            background: #FCF9F2;
+        }
+
         @media (max-width: 600px) {
             header { padding: 14px 18px; }
             main { margin: 18px auto; padding: 0 14px 28px; }
@@ -490,6 +525,26 @@
             <p id="lfCount" style="margin:0 0 14px; color:#76675F; font-size:0.9rem;">正在載入失物招領…</p>
             <div id="lfGrid" class="lf-grid" aria-live="polite"></div>
         </section>
+
+        <section id="adminClaimRecordsCard" class="card" style="display:none;" aria-labelledby="claimRecordsHeading">
+            <h2 id="claimRecordsHeading"><i class="ic ic-check" aria-hidden="true"></i>物品領取紀錄</h2>
+            <p id="lfClaimRecordsCount" style="margin:0 0 12px; color:#76675F; font-size:0.9rem;">目前尚無領取紀錄</p>
+            <div class="lf-records-table-wrap">
+                <table class="lf-records-table">
+                    <thead>
+                        <tr>
+                            <th>編號</th>
+                            <th>物品名稱</th>
+                            <th>分類</th>
+                            <th>領取人學號</th>
+                            <th>領取人姓名</th>
+                            <th>領取時間</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lfClaimRecordsBody"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
 
     <div id="lfDetailModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeDetailModal()">
@@ -502,11 +557,33 @@
         </section>
     </div>
 
+    <div id="lfClaimModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeClaimModal()">
+        <section class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="lfClaimTitle" style="text-align:left;">
+            <h2 id="lfClaimTitle" style="text-align:center;">登記失物領取人</h2>
+            <p id="lfClaimItemLabel" style="margin:0 0 8px; color:#76675F; font-size:0.92rem; text-align:center;"></p>
+            <form id="lfClaimForm" class="lf-claim-form" onsubmit="submitClaimForm(event)">
+                <div class="form-group">
+                    <label for="lfClaimStudentId">領取人學號</label>
+                    <input id="lfClaimStudentId" type="text" placeholder="例如：112213001" required>
+                </div>
+                <div class="form-group">
+                    <label for="lfClaimName">領取人姓名</label>
+                    <input id="lfClaimName" type="text" placeholder="例如：王小明" required>
+                </div>
+                <div class="ui-dialog-actions">
+                    <button type="button" class="btn-secondary" onclick="closeClaimModal()">取消</button>
+                    <button type="submit" id="lfClaimSubmitBtn" class="btn-approve">確認領取</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
     <script>
         const API_BASE = '/api';
         let allItems = [];
         let statusFilter = 'all';
         let pendingImageDataUrl = '';
+        let pendingClaimItemId = null;
 
         function getCurrentUser() {
             try {
@@ -606,6 +683,15 @@
                 ['領取地點', item.pickup_location || '管理學院辦公室'],
                 ['特徵備註', item.description || '無']
             ];
+            if (getCurrentUser()?.role === 'admin' && item.status === 'claimed') {
+                const claimerText = [item.claimer_student_id, item.claimer_name].filter(Boolean).join(' ')
+                    || item.claimed_note
+                    || '未填寫';
+                rows.push(['領取人', claimerText]);
+                if (item.claimed_at_label) {
+                    rows.push(['領取時間', item.claimed_at_label]);
+                }
+            }
             rows.forEach(([label, val]) => {
                 const p = document.createElement('p');
                 p.className = 'lf-meta';
@@ -626,6 +712,94 @@
             modal.setAttribute('aria-hidden', 'true');
         }
 
+        function openClaimModal(item) {
+            pendingClaimItemId = item.item_id;
+            document.getElementById('lfClaimItemLabel').textContent =
+                `No. ${String(item.item_id).padStart(4, '0')}｜${item.item_name}`;
+            document.getElementById('lfClaimForm').reset();
+            const modal = document.getElementById('lfClaimModal');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.getElementById('lfClaimStudentId').focus();
+        }
+
+        function closeClaimModal() {
+            const modal = document.getElementById('lfClaimModal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            pendingClaimItemId = null;
+        }
+
+        async function submitClaimForm(event) {
+            event.preventDefault();
+            if (pendingClaimItemId === null) return;
+            const studentId = document.getElementById('lfClaimStudentId').value.trim();
+            const claimerName = document.getElementById('lfClaimName').value.trim();
+            if (!studentId || !claimerName) {
+                alert('請輸入領取人的學號與姓名');
+                return;
+            }
+            const btn = document.getElementById('lfClaimSubmitBtn');
+            btn.disabled = true;
+            try {
+                const ok = await toggleItemStatus(pendingClaimItemId, 'claimed', {
+                    claimer_student_id: studentId,
+                    claimer_name: claimerName
+                });
+                if (ok) closeClaimModal();
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function renderClaimRecords() {
+            const card = document.getElementById('adminClaimRecordsCard');
+            const tbody = document.getElementById('lfClaimRecordsBody');
+            const countEl = document.getElementById('lfClaimRecordsCount');
+            if (getCurrentUser()?.role !== 'admin') {
+                card.style.display = 'none';
+                return;
+            }
+            card.style.display = '';
+            const claimedItems = allItems
+                .filter(item => item.status === 'claimed')
+                .sort((a, b) => String(b.claimed_at || '').localeCompare(String(a.claimed_at || '')));
+
+            countEl.textContent = claimedItems.length
+                ? `共 ${claimedItems.length} 筆已領取紀錄`
+                : '目前尚無領取紀錄';
+
+            tbody.replaceChildren();
+            if (claimedItems.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 6;
+                td.style.color = '#76675F';
+                td.textContent = '尚無物品領取紀錄。';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            for (const item of claimedItems) {
+                const tr = document.createElement('tr');
+                const cells = [
+                    `No. ${String(item.item_id).padStart(4, '0')}`,
+                    item.item_name || '',
+                    item.category || '其他物品',
+                    item.claimer_student_id || '—',
+                    item.claimer_name || item.claimed_note || '—',
+                    item.claimed_at_label || '—'
+                ];
+                cells.forEach(text => {
+                    const td = document.createElement('td');
+                    td.textContent = text;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            }
+        }
+
         function renderItems() {
             const grid = document.getElementById('lfGrid');
             const countEl = document.getElementById('lfCount');
@@ -641,7 +815,9 @@
                     (item.item_name || '').toLowerCase().includes(keyword) ||
                     (item.found_location || '').toLowerCase().includes(keyword) ||
                     (item.description || '').toLowerCase().includes(keyword) ||
-                    (item.pickup_location || '').toLowerCase().includes(keyword)
+                    (item.pickup_location || '').toLowerCase().includes(keyword) ||
+                    (item.claimer_student_id || '').toLowerCase().includes(keyword) ||
+                    (item.claimer_name || '').toLowerCase().includes(keyword)
                 );
             });
 
@@ -703,7 +879,13 @@
                 const locText = item.found_location ? `拾獲：${item.found_location}` : '拾獲地點：未填寫';
                 const dateText = item.found_date ? `日期：${item.found_date}` : `刊登：${item.date_label || '--/--'}`;
                 const pickupText = `領取：${item.pickup_location || '管理學院辦公室'}`;
-                meta.textContent = `${locText}\n${dateText}\n${pickupText}`;
+                const claimerSummary = [item.claimer_student_id, item.claimer_name].filter(Boolean).join(' ')
+                    || item.claimed_note;
+                const metaLines = [locText, dateText, pickupText];
+                if (isAdmin && isClaimed && claimerSummary) {
+                    metaLines.push(`領取人：${claimerSummary}`);
+                }
+                meta.textContent = metaLines.join('\n');
                 meta.style.whiteSpace = 'pre-line';
 
                 body.append(top, title, cat, meta);
@@ -716,9 +898,17 @@
                     toggleBtn.type = 'button';
                     toggleBtn.className = isClaimed ? 'btn-secondary' : 'btn-approve';
                     toggleBtn.textContent = isClaimed ? '設為待領取' : '標記已領取';
-                    toggleBtn.addEventListener('click', () =>
-                        toggleItemStatus(item.item_id, isClaimed ? 'open' : 'claimed')
-                    );
+                    toggleBtn.addEventListener('click', async () => {
+                        if (isClaimed) {
+                            const confirmed = await showUiConfirm(
+                                `確定要將「${item.item_name}」改回待領取狀態並清除領取人紀錄嗎？`,
+                                { title: '確認重設狀態', confirmText: '確認重設' }
+                            );
+                            if (confirmed) toggleItemStatus(item.item_id, 'open');
+                        } else {
+                            openClaimModal(item);
+                        }
+                    });
 
                     const delBtn = document.createElement('button');
                     delBtn.type = 'button';
@@ -750,6 +940,7 @@
                 const data = await response.json();
                 allItems = Array.isArray(data.items) ? data.items : [];
                 renderItems();
+                renderClaimRecords();
             } catch (error) {
                 document.getElementById('lfCount').textContent = `載入失敗：${error.message}`;
             }
@@ -802,17 +993,23 @@
             }
         }
 
-        async function toggleItemStatus(itemId, nextStatus) {
+        async function toggleItemStatus(itemId, nextStatus, claimInfo = {}) {
             try {
                 const response = await fetch(`${API_BASE}/lost-found/${itemId}/status`, {
                     method: 'PUT',
                     headers: getAuthHeaders(true),
-                    body: JSON.stringify({ status: nextStatus })
+                    body: JSON.stringify({
+                        status: nextStatus,
+                        claimer_student_id: claimInfo.claimer_student_id || '',
+                        claimer_name: claimInfo.claimer_name || ''
+                    })
                 });
                 if (!response.ok) throw new Error(await getErrorMessage(response));
                 await loadItems();
+                return true;
             } catch (error) {
                 alert(`更新狀態失敗：${error.message}`);
+                return false;
             }
         }
 
@@ -837,6 +1034,11 @@
 
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
+                const claimModal = document.getElementById('lfClaimModal');
+                if (claimModal?.classList.contains('is-open')) {
+                    closeClaimModal();
+                    return;
+                }
                 const modal = document.getElementById('lfDetailModal');
                 if (modal?.classList.contains('is-open')) closeDetailModal();
             }

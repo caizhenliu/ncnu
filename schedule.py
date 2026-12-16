@@ -158,6 +158,25 @@ SCHEDULE_ROOM_CODES = {
 
 COURSE_STATUSES = {"draft", "requested", "assigned"}
 ADMIN_COURSE_STATUSES = COURSE_STATUSES - {"draft"}
+LUNCH_BLOCK_START = "12:00:00"
+LUNCH_BLOCK_END = "13:30:00"
+
+def _normalize_time_str(value) -> str:
+    text = str(value).strip()
+    if len(text) == 5:
+        return f"{text}:00"
+    return text
+
+def validate_course_time_range(start_time, end_time):
+    start_str = _normalize_time_str(start_time)
+    end_str = _normalize_time_str(end_time)
+    if start_str >= end_str:
+        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+    if start_str < LUNCH_BLOCK_END and end_str > LUNCH_BLOCK_START:
+        raise HTTPException(
+            status_code=400,
+            detail="12:00–13:30 為午休時段，不能排課（如需使用空間請改用教室借用）"
+        )
 
 def _format_conflict_time(value) -> str:
     return str(value)[:5]
@@ -596,7 +615,10 @@ def get_schedule_options():
 
 # 取得所有排課清單（同時把時間格式化為 HH:MM:SS 字串給前端 FullCalendar）
 @router.get("/courses")
-def get_all_courses(current_user: dict = Depends(get_current_schedule_viewer)):
+def get_all_courses(
+    scope: Optional[str] = None,
+    current_user: dict = Depends(get_current_schedule_viewer)
+):
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
@@ -623,7 +645,9 @@ def get_all_courses(current_user: dict = Depends(get_current_schedule_viewer)):
                         f"{query} WHERE schedule_status <> 'draft' "
                         "ORDER BY day_of_week ASC, start_time ASC"
                     )
-                elif current_user["role"] == "student":
+                elif current_user["role"] == "student" or (
+                    current_user["role"] == "teacher" and scope == "all_assigned"
+                ):
                     cur.execute(
                         f"{query} WHERE schedule_status = 'assigned' "
                         "ORDER BY day_of_week ASC, start_time ASC"
@@ -868,8 +892,7 @@ def mark_schedule_notifications_read(current_user: dict = Depends(get_current_sc
 def create_course(data: CourseCreate, current_user: dict = Depends(get_current_schedule_user)):
     if not (1 <= data.day_of_week <= 7):
         raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
-    if data.start_time >= data.end_time:
-        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+    validate_course_time_range(data.start_time, data.end_time)
     if current_user["role"] != "admin" and data.teacher_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="教師只能新增自己的課程")
     if current_user["role"] == "admin" and data.schedule_status not in ADMIN_COURSE_STATUSES:
@@ -956,6 +979,7 @@ def submit_course_application(
                 raise HTTPException(status_code=403, detail="教師只能送出自己的課程申請")
             if course["schedule_status"] != "draft":
                 raise HTTPException(status_code=400, detail="只有預覽中的課程可以送出申請")
+            validate_course_time_range(course["start_time"], course["end_time"])
             ensure_teacher_time_available(
                 cur,
                 course["teacher_id"],
@@ -1043,8 +1067,9 @@ def update_course(
             target_status = fields.get("schedule_status", course["schedule_status"])
             if not isinstance(day_of_week, int) or not 1 <= day_of_week <= 7:
                 raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
-            if not isinstance(start_time, str) or not isinstance(end_time, str) or start_time >= end_time:
-                raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+            if not isinstance(start_time, str) or not isinstance(end_time, str):
+                raise HTTPException(status_code=400, detail="課程時間格式不正確")
+            validate_course_time_range(start_time, end_time)
 
             semester_code, start_date, end_date, week_parity = resolve_semester_and_parity(
                 fields.get("semester_code", course["semester_code"]),
@@ -1159,3 +1184,207 @@ def delete_course(course_id: int, current_user: dict = Depends(get_current_sched
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到該筆課程資料")
     return {"message": "排課已刪除", "course_id": course_id}
+
+
+# ==========================================
+# 學生個人排課表（僅供學生本人檢視與規劃，不送出任何申請）
+# ==========================================
+def ensure_student_personal_courses_table(cur):
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS student_personal_courses (
+            course_id SERIAL PRIMARY KEY,
+            user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+            course_name VARCHAR(120) NOT NULL,
+            room_id INT REFERENCES rooms(room_id) ON DELETE SET NULL,
+            day_of_week INT NOT NULL,
+            start_time TIME NOT NULL,
+            end_time TIME NOT NULL,
+            semester_code VARCHAR(20) NOT NULL DEFAULT '115-1',
+            start_date DATE NOT NULL DEFAULT '2026-09-07',
+            end_date DATE NOT NULL DEFAULT '2026-12-25',
+            week_parity VARCHAR(10) NOT NULL DEFAULT 'all',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+
+def require_student_user(current_user: dict = Depends(get_current_schedule_viewer)):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="此功能僅供學生帳號使用")
+    return current_user
+
+
+class StudentCourseCreate(BaseModel):
+    course_name: str
+    room_id: Optional[int] = None
+    day_of_week: int
+    start_time: str
+    end_time: str
+    semester_code: str = "115-1"
+    week_parity: str = "all"
+
+
+@router.get("/student-courses")
+def get_student_personal_courses(current_user: dict = Depends(require_student_user)):
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            ensure_student_personal_courses_table(cur)
+            cur.execute(
+                """
+                SELECT
+                    course_id,
+                    course_name,
+                    room_id,
+                    day_of_week,
+                    TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
+                    TO_CHAR(end_time, 'HH24:MI:SS') AS end_time,
+                    COALESCE(semester_code, '115-1') AS semester_code,
+                    TO_CHAR(COALESCE(start_date, '2026-09-07'), 'YYYY-MM-DD') AS start_date,
+                    TO_CHAR(COALESCE(end_date, '2026-12-25'), 'YYYY-MM-DD') AS end_date,
+                    COALESCE(week_parity, 'all') AS week_parity,
+                    'draft' AS schedule_status
+                FROM student_personal_courses
+                WHERE user_id = %s
+                ORDER BY day_of_week ASC, start_time ASC, course_id ASC
+                """,
+                (current_user["user_id"],)
+            )
+            rows = cur.fetchall()
+            conn.commit()
+    return rows
+
+
+@router.post("/student-courses")
+def create_student_personal_course(
+    data: StudentCourseCreate,
+    current_user: dict = Depends(require_student_user)
+):
+    course_name = (data.course_name or "").strip()
+    if not course_name:
+        raise HTTPException(status_code=400, detail="請輸入課程名稱")
+    if not (1 <= data.day_of_week <= 7):
+        raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
+    validate_course_time_range(data.start_time, data.end_time)
+    semester_code, start_date, end_date, week_parity = resolve_semester_and_parity(
+        data.semester_code,
+        data.week_parity
+    )
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            ensure_student_personal_courses_table(cur)
+            cur.execute(
+                """
+                INSERT INTO student_personal_courses (
+                    user_id, course_name, room_id, day_of_week,
+                    start_time, end_time, semester_code, start_date, end_date, week_parity
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING course_id
+                """,
+                (
+                    current_user["user_id"],
+                    course_name,
+                    data.room_id,
+                    data.day_of_week,
+                    data.start_time,
+                    data.end_time,
+                    semester_code,
+                    start_date,
+                    end_date,
+                    week_parity,
+                )
+            )
+            new_id = cur.fetchone()["course_id"]
+            conn.commit()
+
+    return {"message": "已加入個人排課表", "course_id": new_id}
+
+
+@router.put("/student-courses/{course_id}")
+def update_student_personal_course(
+    course_id: int,
+    data: CourseUpdate,
+    current_user: dict = Depends(require_student_user)
+):
+    fields = data.model_dump(exclude_unset=True)
+    allowed_keys = {"course_name", "room_id", "day_of_week", "start_time", "end_time", "semester_code", "week_parity"}
+    fields = {k: v for k, v in fields.items() if k in allowed_keys}
+    if not fields:
+        raise HTTPException(status_code=400, detail="未提供任何要更新的欄位")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            ensure_student_personal_courses_table(cur)
+            cur.execute(
+                """
+                SELECT course_id, course_name, room_id, day_of_week,
+                       TO_CHAR(start_time, 'HH24:MI:SS') AS start_time,
+                       TO_CHAR(end_time, 'HH24:MI:SS') AS end_time,
+                       semester_code, week_parity
+                FROM student_personal_courses
+                WHERE course_id = %s AND user_id = %s
+                """,
+                (course_id, current_user["user_id"])
+            )
+            course = cur.fetchone()
+            if not course:
+                raise HTTPException(status_code=404, detail="找不到該筆個人排課資料")
+
+            if "course_name" in fields:
+                fields["course_name"] = str(fields["course_name"] or "").strip()
+                if not fields["course_name"]:
+                    raise HTTPException(status_code=400, detail="請輸入課程名稱")
+
+            day_of_week = fields.get("day_of_week", course["day_of_week"])
+            start_time = fields.get("start_time", course["start_time"])
+            end_time = fields.get("end_time", course["end_time"])
+            if not isinstance(day_of_week, int) or not 1 <= day_of_week <= 7:
+                raise HTTPException(status_code=400, detail="星期必須介於 1 到 7 之間")
+            validate_course_time_range(start_time, end_time)
+
+            if "semester_code" in fields or "week_parity" in fields:
+                semester_code, start_date, end_date, week_parity = resolve_semester_and_parity(
+                    fields.get("semester_code", course["semester_code"]),
+                    fields.get("week_parity", course["week_parity"])
+                )
+                fields["semester_code"] = semester_code
+                fields["start_date"] = start_date
+                fields["end_date"] = end_date
+                fields["week_parity"] = week_parity
+
+            set_clauses = [f"{col} = %s" for col in fields.keys()]
+            values = list(fields.values()) + [course_id, current_user["user_id"]]
+            cur.execute(
+                f"""
+                UPDATE student_personal_courses
+                SET {', '.join(set_clauses)}
+                WHERE course_id = %s AND user_id = %s
+                """,
+                values
+            )
+            conn.commit()
+
+    return {"message": "個人排課更新成功", "course_id": course_id}
+
+
+@router.delete("/student-courses/{course_id}")
+def delete_student_personal_course(
+    course_id: int,
+    current_user: dict = Depends(require_student_user)
+):
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            ensure_student_personal_courses_table(cur)
+            cur.execute(
+                "DELETE FROM student_personal_courses WHERE course_id = %s AND user_id = %s RETURNING course_id",
+                (course_id, current_user["user_id"])
+            )
+            deleted = cur.fetchone()
+            conn.commit()
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="找不到該筆個人排課資料")
+    return {"message": "個人排課刪除成功"}
