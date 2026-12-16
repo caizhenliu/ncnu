@@ -197,6 +197,23 @@
     }
     panel.appendChild(announcementLink);
 
+    const lostFoundLink = document.createElement('a');
+    lostFoundLink.id = 'moduleLostFoundLink';
+    lostFoundLink.className = 'module-menu-link';
+    lostFoundLink.href = '/lost-found';
+    lostFoundLink.style.display = 'none';
+    const lfIcon = document.createElement('span');
+    lfIcon.className = 'module-menu-icon';
+    lfIcon.setAttribute('aria-hidden', 'true');
+    lfIcon.innerHTML = '<i class="ic ic-backpack ic-only"></i>';
+    const lfLabel = document.createElement('span');
+    lfLabel.textContent = '失物招領';
+    lostFoundLink.append(lfIcon, lfLabel);
+    if (window.location.pathname === '/lost-found') {
+        lostFoundLink.setAttribute('aria-current', 'page');
+    }
+    panel.appendChild(lostFoundLink);
+
     const accountManageLink = document.createElement('a');
     accountManageLink.id = 'moduleAccountManageLink';
     accountManageLink.className = 'module-menu-link';
@@ -353,6 +370,7 @@
         divider.style.display = display === 'flex' ? 'block' : 'none';
         annLabel.textContent = isAdmin ? '公告管理' : '公告欄';
         announcementLink.style.display = user ? 'flex' : 'none';
+        lostFoundLink.style.display = user ? 'flex' : 'none';
         accountManageLink.style.display = (isStudent || isTeacher) ? 'flex' : 'none';
     }
     window.updateModuleNavigationState = updateAccountReviewLink;

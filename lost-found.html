@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>失物招領 - 管院空間與排課系統</title>
+    <style>
+        :root {
+            --bg-cream: #F5F1E8;
+            --accent-pink: #9AB5B8;
+            --accent-pink-dark: #735D4C;
+            --text-dark: #3E3128;
+            --card-bg: #FFFFFF;
+            --border-soft: #E2D9C3;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg-cream);
+            color: var(--text-dark);
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 15px 30px;
+            background: var(--accent-pink);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+
+        header h1 { margin: 0; font-size: 1.25rem; }
+        .user-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: white;
+            color: var(--accent-pink-dark);
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--accent-pink-dark);
+            color: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        button:hover { opacity: 0.88; }
+        button:disabled { cursor: wait; opacity: 0.6; }
+
+        main {
+            max-width: 1140px;
+            margin: 28px auto;
+            padding: 0 20px 36px;
+            display: grid;
+            gap: 20px;
+        }
+
+        .card {
+            padding: 24px;
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            background: var(--card-bg);
+            box-shadow: 0 6px 18px rgba(74, 59, 50, 0.06);
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--accent-pink);
+            font-size: 1.18rem;
+        }
+
+        .lf-form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.92rem;
+            background: #FFFDF9;
+            color: var(--text-dark);
+        }
+
+        .form-group textarea {
+            min-height: 76px;
+            resize: vertical;
+        }
+
+        .lf-photo-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .lf-photo-preview {
+            width: 84px;
+            height: 84px;
+            border-radius: 12px;
+            border: 1px dashed var(--border-soft);
+            background: #F7F3EA;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            color: #8A796C;
+            font-size: 0.78rem;
+            flex: none;
+        }
+
+        .lf-photo-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .lf-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .lf-filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .lf-toolbar .lf-filter-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #FFFDF9;
+            color: #76675F;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: none;
+        }
+
+        .lf-toolbar .lf-filter-pill:hover {
+            background: #F4EFE2;
+            color: var(--text-dark);
+            box-shadow: none;
+            transform: none;
+        }
+
+        .lf-toolbar .lf-filter-pill.is-active {
+            background: var(--accent-pink-dark);
+            border-color: var(--accent-pink-dark);
+            color: #FFF;
+        }
+
+        .lf-search-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .lf-search-group select,
+        .lf-search-group input {
+            padding: 7px 12px;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.88rem;
+            background: #FFFDF9;
+            color: var(--text-dark);
+        }
+
+        .lf-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+            gap: 16px;
+        }
+
+        .lf-card {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            background: #FFFDF9;
+            overflow: hidden;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .lf-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-pink-dark);
+            box-shadow: 0 10px 24px rgba(62, 49, 40, 0.1);
+        }
+
+        .lf-card-media {
+            position: relative;
+            aspect-ratio: 4 / 3;
+            background: linear-gradient(135deg, #EDE6D3, #E3ECEE);
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .lf-card-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .lf-card-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            color: #7A6A5E;
+            font-size: 0.82rem;
+        }
+
+        .lf-card-placeholder .ic {
+            font-size: 2rem;
+            opacity: 0.7;
+        }
+
+        .lf-card-body {
+            padding: 14px 15px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+        }
+
+        .lf-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.78rem;
+            color: #7A6A5E;
+        }
+
+        .lf-status {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            border: 1px solid currentColor;
+        }
+
+        .lf-status.open {
+            color: #8E5E1E;
+            background: #F6EAD3;
+            border-color: #E8D3AC;
+        }
+
+        .lf-status.claimed {
+            color: #3D6B45;
+            background: #E2EEDF;
+            border-color: #C4DBBF;
+        }
+
+        .lf-card-title {
+            margin: 0;
+            font-size: 1.02rem;
+            color: var(--text-dark);
+            cursor: pointer;
+        }
+
+        .lf-cat-chip {
+            display: inline-block;
+            align-self: flex-start;
+            padding: 2px 10px;
+            border-radius: 8px;
+            background: #EDE6D3;
+            color: #5D4D44;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .lf-meta {
+            margin: 0;
+            font-size: 0.84rem;
+            color: #6E5E52;
+            line-height: 1.5;
+        }
+
+        .lf-card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid #EFE8D8;
+        }
+
+        .lf-card-actions button {
+            flex: 1;
+            min-height: 32px;
+            padding: 5px 8px;
+            font-size: 0.8rem;
+            border-radius: 8px;
+        }
+
+        .lf-detail-img {
+            width: 100%;
+            max-height: 280px;
+            object-fit: contain;
+            border-radius: 12px;
+            background: #F5F1E8;
+            margin-bottom: 14px;
+        }
+
+        @media (max-width: 600px) {
+            header { padding: 14px 18px; }
+            main { margin: 18px auto; padding: 0 14px 28px; }
+            .card { padding: 18px; }
+        }
+    </style>
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
+    <script src="/static/review-toast.js?v=20261213-notify1"></script>
+    <script src="/static/ui-dialog.js?v=20261216-1"></script>
+    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
+    <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
+</head>
+<body>
+    <header>
+        <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
+        <div class="user-bar">
+            <span id="currentUserDisplay"></span>
+            <span class="badge" id="currentRoleBadge"></span>
+            <button type="button" class="btn-secondary" onclick="handleLogout()">登出</button>
+        </div>
+    </header>
+
+    <main id="lostFoundPage" hidden>
+        <section id="adminPublishCard" class="card" style="display:none;" aria-labelledby="publishHeading">
+            <h2 id="publishHeading"><i class="ic ic-plus-circle" aria-hidden="true"></i>刊登失物招領</h2>
+            <form id="lostFoundForm" onsubmit="submitLostFound(event)">
+                <div class="lf-form-grid">
+                    <div class="form-group">
+                        <label for="lfName">物品名稱</label>
+                        <input id="lfName" type="text" placeholder="例如：黑色保溫瓶、計算機" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="lfCategory">物品分類</label>
+                        <select id="lfCategory">
+                            <option value="水壺／保溫瓶">水壺／保溫瓶</option>
+                            <option value="電子產品">電子產品</option>
+                            <option value="書籍／文具">書籍／文具</option>
+                            <option value="證件／錢包">證件／錢包</option>
+                            <option value="傘具／衣物">傘具／衣物</option>
+                            <option value="其他物品">其他物品</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="lfLocation">拾獲地點</label>
+                        <input id="lfLocation" type="text" placeholder="例如：M228、管院二樓走廊">
+                    </div>
+                    <div class="form-group">
+                        <label for="lfDate">拾獲日期</label>
+                        <input id="lfDate" type="date">
+                    </div>
+                    <div class="form-group">
+                        <label for="lfPickup">領取地點</label>
+                        <input id="lfPickup" type="text" value="管理學院辦公室">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top:14px;">
+                    <label for="lfDesc">物品特徵與備註（選填）</label>
+                    <textarea id="lfDesc" placeholder="例如：瓶身有貼紙、遺落於講桌旁"></textarea>
+                </div>
+                <div class="lf-photo-row">
+                    <div class="lf-photo-preview" id="lfPhotoPreview">尚無照片</div>
+                    <div style="flex:1; min-width:200px;">
+                        <label for="lfPhotoInput" style="display:block; font-size:0.86rem; font-weight:700; margin-bottom:6px;">物品照片（選填）</label>
+                        <input id="lfPhotoInput" type="file" accept="image/*" onchange="handlePhotoSelected(event)">
+                    </div>
+                    <button type="submit" id="lfSubmitBtn">刊登失物招領</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card" aria-labelledby="listHeading">
+            <h2 id="listHeading"><i class="ic ic-backpack" aria-hidden="true"></i>失物招領一覽</h2>
+            <div class="lf-toolbar">
+                <div class="lf-filter-group" role="group" aria-label="篩選領取狀態">
+                    <button type="button" class="lf-filter-pill is-active" data-status="all" onclick="setStatusFilter('all')">全部</button>
+                    <button type="button" class="lf-filter-pill" data-status="open" onclick="setStatusFilter('open')">待領取</button>
+                    <button type="button" class="lf-filter-pill" data-status="claimed" onclick="setStatusFilter('claimed')">已領取</button>
+                </div>
+                <div class="lf-search-group">
+                    <select id="lfFilterCategory" onchange="renderItems()">
+                        <option value="all">全部分類</option>
+                        <option value="水壺／保溫瓶">水壺／保溫瓶</option>
+                        <option value="電子產品">電子產品</option>
+                        <option value="書籍／文具">書籍／文具</option>
+                        <option value="證件／錢包">證件／錢包</option>
+                        <option value="傘具／衣物">傘具／衣物</option>
+                        <option value="其他物品">其他物品</option>
+                    </select>
+                    <input id="lfSearchInput" type="search" placeholder="搜尋物品名稱、地點或特徵" oninput="renderItems()">
+                </div>
+            </div>
+            <p id="lfCount" style="margin:0 0 14px; color:#76675F; font-size:0.9rem;">正在載入失物招領…</p>
+            <div id="lfGrid" class="lf-grid" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <div id="lfDetailModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeDetailModal()">
+        <section class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="lfDetailTitle" style="text-align:left;">
+            <h2 id="lfDetailTitle" style="text-align:center;"></h2>
+            <div id="lfDetailBody"></div>
+            <div class="ui-dialog-actions">
+                <button type="button" onclick="closeDetailModal()">關閉</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        let allItems = [];
+        let statusFilter = 'all';
+        let pendingImageDataUrl = '';
+
+        function getCurrentUser() {
+            try {
+                return JSON.parse(localStorage.getItem('se_user'));
+            } catch {
+                return null;
+            }
+        }
+
+        function getAuthHeaders(includeJsonContentType = false) {
+            const headers = {};
+            const token = localStorage.getItem('se_token');
+            if (token) headers.Authorization = `Bearer ${token}`;
+            if (includeJsonContentType) headers['Content-Type'] = 'application/json';
+            return headers;
+        }
+
+        function formatRole(role) {
+            if (role === 'admin') return '系統管理員';
+            if (role === 'teacher') return '授課老師';
+            return '學生';
+        }
+
+        async function getErrorMessage(response) {
+            try {
+                const error = await response.json();
+                return error.detail || `HTTP ${response.status}`;
+            } catch {
+                return `HTTP ${response.status}`;
+            }
+        }
+
+        function handlePhotoSelected(event) {
+            const file = event.target.files?.[0];
+            const preview = document.getElementById('lfPhotoPreview');
+            if (!file) {
+                pendingImageDataUrl = '';
+                preview.textContent = '尚無照片';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 640;
+                    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    pendingImageDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    const previewImg = document.createElement('img');
+                    previewImg.src = pendingImageDataUrl;
+                    previewImg.alt = '物品照片預覽';
+                    preview.replaceChildren(previewImg);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setStatusFilter(status) {
+            statusFilter = status;
+            document.querySelectorAll('.lf-filter-pill').forEach(btn => {
+                btn.classList.toggle('is-active', btn.dataset.status === status);
+            });
+            renderItems();
+        }
+
+        function openDetailModal(item) {
+            document.getElementById('lfDetailTitle').textContent = item.item_name;
+            const body = document.getElementById('lfDetailBody');
+            body.replaceChildren();
+            if (item.image_url) {
+                const img = document.createElement('img');
+                img.className = 'lf-detail-img';
+                img.src = item.image_url;
+                img.alt = item.item_name;
+                body.appendChild(img);
+            }
+            const rows = [
+                ['狀態', item.status === 'claimed' ? '已領取' : '待領取'],
+                ['分類', item.category || '其他物品'],
+                ['拾獲地點', item.found_location || '未填寫'],
+                ['拾獲日期', item.found_date || item.date_label || '未填寫'],
+                ['領取地點', item.pickup_location || '管理學院辦公室'],
+                ['特徵備註', item.description || '無']
+            ];
+            rows.forEach(([label, val]) => {
+                const p = document.createElement('p');
+                p.className = 'lf-meta';
+                p.style.marginBottom = '6px';
+                const strong = document.createElement('strong');
+                strong.textContent = `${label}：`;
+                p.append(strong, document.createTextNode(val));
+                body.appendChild(p);
+            });
+            const modal = document.getElementById('lfDetailModal');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('lfDetailModal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        function renderItems() {
+            const grid = document.getElementById('lfGrid');
+            const countEl = document.getElementById('lfCount');
+            const catFilter = document.getElementById('lfFilterCategory').value;
+            const keyword = (document.getElementById('lfSearchInput').value || '').trim().toLowerCase();
+            grid.replaceChildren();
+
+            const filtered = allItems.filter(item => {
+                if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+                if (catFilter !== 'all' && (item.category || '其他物品') !== catFilter) return false;
+                if (!keyword) return true;
+                return (
+                    (item.item_name || '').toLowerCase().includes(keyword) ||
+                    (item.found_location || '').toLowerCase().includes(keyword) ||
+                    (item.description || '').toLowerCase().includes(keyword) ||
+                    (item.pickup_location || '').toLowerCase().includes(keyword)
+                );
+            });
+
+            const openCount = allItems.filter(i => i.status === 'open').length;
+            countEl.textContent = `目前共 ${filtered.length} 筆（待領取 ${openCount} 筆）`;
+
+            if (filtered.length === 0) {
+                const empty = document.createElement('p');
+                empty.style.color = '#76675F';
+                empty.textContent = '目前沒有符合條件的失物招領紀錄。';
+                grid.appendChild(empty);
+                return;
+            }
+
+            const isAdmin = getCurrentUser()?.role === 'admin';
+            for (const item of filtered) {
+                const card = document.createElement('article');
+                card.className = 'lf-card';
+
+                const media = document.createElement('div');
+                media.className = 'lf-card-media';
+                media.addEventListener('click', () => openDetailModal(item));
+                if (item.image_url) {
+                    const img = document.createElement('img');
+                    img.src = item.image_url;
+                    img.alt = item.item_name;
+                    media.appendChild(img);
+                } else {
+                    const ph = document.createElement('div');
+                    ph.className = 'lf-card-placeholder';
+                    ph.innerHTML = '<i class="ic ic-backpack ic-only" aria-hidden="true"></i><span>點擊查看詳情</span>';
+                    media.appendChild(ph);
+                }
+
+                const body = document.createElement('div');
+                body.className = 'lf-card-body';
+
+                const top = document.createElement('div');
+                top.className = 'lf-card-top';
+                const num = document.createElement('span');
+                num.textContent = `No. ${String(item.item_id).padStart(4, '0')}`;
+                const status = document.createElement('span');
+                const isClaimed = item.status === 'claimed';
+                status.className = `lf-status ${isClaimed ? 'claimed' : 'open'}`;
+                status.textContent = isClaimed ? '已領取' : '待領取';
+                top.append(num, status);
+
+                const title = document.createElement('h3');
+                title.className = 'lf-card-title';
+                title.textContent = item.item_name;
+                title.addEventListener('click', () => openDetailModal(item));
+
+                const cat = document.createElement('span');
+                cat.className = 'lf-cat-chip';
+                cat.textContent = item.category || '其他物品';
+
+                const meta = document.createElement('p');
+                meta.className = 'lf-meta';
+                const locText = item.found_location ? `拾獲：${item.found_location}` : '拾獲地點：未填寫';
+                const dateText = item.found_date ? `日期：${item.found_date}` : `刊登：${item.date_label || '--/--'}`;
+                const pickupText = `領取：${item.pickup_location || '管理學院辦公室'}`;
+                meta.textContent = `${locText}\n${dateText}\n${pickupText}`;
+                meta.style.whiteSpace = 'pre-line';
+
+                body.append(top, title, cat, meta);
+
+                if (isAdmin) {
+                    const actions = document.createElement('div');
+                    actions.className = 'lf-card-actions';
+
+                    const toggleBtn = document.createElement('button');
+                    toggleBtn.type = 'button';
+                    toggleBtn.className = isClaimed ? 'btn-secondary' : 'btn-approve';
+                    toggleBtn.textContent = isClaimed ? '設為待領取' : '標記已領取';
+                    toggleBtn.addEventListener('click', () =>
+                        toggleItemStatus(item.item_id, isClaimed ? 'open' : 'claimed')
+                    );
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'btn-danger';
+                    delBtn.textContent = '刪除';
+                    delBtn.addEventListener('click', () => deleteItem(item));
+
+                    actions.append(toggleBtn, delBtn);
+                    body.appendChild(actions);
+                }
+
+                card.append(media, body);
+                grid.appendChild(card);
+            }
+        }
+
+        async function loadItems() {
+            try {
+                const response = await fetch(`${API_BASE}/lost-found`, {
+                    headers: getAuthHeaders()
+                });
+                if (response.status === 401) {
+                    localStorage.removeItem('se_user');
+                    localStorage.removeItem('se_token');
+                    window.location.replace('/');
+                    return;
+                }
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const data = await response.json();
+                allItems = Array.isArray(data.items) ? data.items : [];
+                renderItems();
+            } catch (error) {
+                document.getElementById('lfCount').textContent = `載入失敗：${error.message}`;
+            }
+        }
+
+        async function submitLostFound(event) {
+            event.preventDefault();
+            const itemName = document.getElementById('lfName').value.trim();
+            if (!itemName) {
+                alert('請輸入拾獲物品名稱');
+                return;
+            }
+            const btn = document.getElementById('lfSubmitBtn');
+            btn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/lost-found`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({
+                        item_name: itemName,
+                        category: document.getElementById('lfCategory').value,
+                        found_location: document.getElementById('lfLocation').value.trim(),
+                        found_date: document.getElementById('lfDate').value,
+                        pickup_location: document.getElementById('lfPickup').value.trim() || '管理學院辦公室',
+                        description: document.getElementById('lfDesc').value.trim(),
+                        image_url: pendingImageDataUrl
+                    })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                document.getElementById('lostFoundForm').reset();
+                document.getElementById('lfPickup').value = '管理學院辦公室';
+                document.getElementById('lfDate').value = new Date().toISOString().slice(0, 10);
+                pendingImageDataUrl = '';
+                document.getElementById('lfPhotoPreview').textContent = '尚無照片';
+                await loadItems();
+                alert('已成功刊登失物招領');
+            } catch (error) {
+                alert(`刊登失敗：${error.message}`);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function toggleItemStatus(itemId, nextStatus) {
+            try {
+                const response = await fetch(`${API_BASE}/lost-found/${itemId}/status`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({ status: nextStatus })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                await loadItems();
+            } catch (error) {
+                alert(`更新狀態失敗：${error.message}`);
+            }
+        }
+
+        async function deleteItem(item) {
+            const confirmed = await showUiConfirm(
+                `確定要刪除「${item.item_name}」的失物招領紀錄嗎？`,
+                { title: '確認刪除失物招領', confirmText: '確認刪除', danger: true }
+            );
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/lost-found/${item.item_id}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                await loadItems();
+            } catch (error) {
+                alert(`刪除失敗：${error.message}`);
+            }
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('lfDetailModal');
+                if (modal?.classList.contains('is-open')) closeDetailModal();
+            }
+        });
+
+        async function handleLogout() {
+            const token = localStorage.getItem('se_token');
+            if (token) {
+                try {
+                    await fetch(`${API_BASE}/auth/logout`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                } catch (error) {
+                    console.error('登出失敗：', error);
+                }
+            }
+            localStorage.removeItem('se_user');
+            localStorage.removeItem('se_token');
+            window.location.replace('/');
+        }
+
+        const currentUser = getCurrentUser();
+        if (!currentUser || !localStorage.getItem('se_token')) {
+            window.location.replace('/');
+        } else {
+            document.getElementById('currentUserDisplay').textContent = `您好，${currentUser.full_name}`;
+            document.getElementById('currentRoleBadge').textContent = formatRole(currentUser.role);
+            if (currentUser.role === 'admin') {
+                document.getElementById('adminPublishCard').style.display = '';
+                document.getElementById('lfDate').value = new Date().toISOString().slice(0, 10);
+            }
+            document.getElementById('lostFoundPage').hidden = false;
+            loadItems();
+        }
+    </script>
+</body>
+</html>
