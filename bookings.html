@@ -98,7 +98,7 @@
             margin: 24px auto;
             padding: 0 20px;
             display: grid;
-            grid-template-columns: 370px 1fr;
+            grid-template-columns: 385px 1fr;
             gap: 24px;
         }
 
@@ -147,12 +147,24 @@
 
         .items-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 1fr;
             gap: 8px;
             background: #FFFDF8;
             border: 1px solid #EEE;
             border-radius: 10px;
             padding: 10px;
+        }
+        .item-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 4px 6px;
+            border-radius: 8px;
+            transition: background-color 0.15s;
+        }
+        .item-row:hover {
+            background-color: #F7F3EA;
         }
         .item-check {
             display: flex;
@@ -161,8 +173,28 @@
             font-size: 0.9rem;
             cursor: pointer;
             user-select: none;
+            flex: 1;
         }
         .item-check input { width: auto; margin: 0; }
+        .item-qty-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.82rem;
+            color: var(--text-soft);
+        }
+        .item-qty-input {
+            width: 56px !important;
+            padding: 4px 6px !important;
+            text-align: center;
+            border-radius: 6px !important;
+            border: 1px solid #D5CBB8 !important;
+            font-size: 0.88rem !important;
+        }
+        .item-qty-input:disabled {
+            background: #F1EDE4;
+            color: #9E9388;
+        }
 
         .borrow-mode-grid {
             display: grid;
@@ -241,6 +273,61 @@
             vertical-align: middle;
         }
 
+        /* 借用紀錄搜尋與篩選列 */
+        .record-search-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            background: #FCFBF7;
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+        }
+        .record-search-bar input[type="text"] {
+            flex: 2;
+            min-width: 190px;
+            padding: 7px 11px;
+            border: 1px solid #D8CFC0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            background: #FFF;
+        }
+        .record-search-bar input[type="date"],
+        .record-search-bar select {
+            flex: 1;
+            min-width: 135px;
+            padding: 7px 10px;
+            border: 1px solid #D8CFC0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            background: #FFF;
+            color: var(--text-dark);
+        }
+        .record-search-clear {
+            padding: 7px 12px;
+            border-radius: 8px;
+            background: #EFEAE0;
+            color: var(--text-dark);
+            font-size: 0.85rem;
+            font-weight: bold;
+            border: 1px solid #D8CFC0;
+            cursor: pointer;
+        }
+        .record-search-clear:hover {
+            background: #E2D9C3;
+            opacity: 1;
+        }
+        .record-search-count {
+            width: 100%;
+            font-size: 0.82rem;
+            color: var(--text-soft);
+            margin-top: 2px;
+        }
+
         .record-list { display: flex; flex-direction: column; gap: 12px; }
         .record-card {
             border: 1px solid #EEE;
@@ -310,7 +397,8 @@
 
         #calendar { background: #FFF; padding: 8px; border-radius: 10px; }
         .fc .fc-timegrid-slot { height: 42px; }
-        .fc-event.own-course-event { cursor: pointer; }
+        .fc-event.own-course-event,
+        .fc-event.booking-event-clickable { cursor: pointer; }
         .course-borrow-modal {
             display: none;
             position: fixed;
@@ -320,54 +408,40 @@
             justify-content: center;
             padding: 18px;
             background: rgba(74, 59, 50, 0.48);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
         }
         .course-borrow-modal.is-open { display: flex; }
         .course-borrow-dialog {
-            width: min(440px, 100%);
+            width: min(450px, 100%);
             max-height: 90vh;
             overflow-y: auto;
             border: 1px solid var(--border-soft);
-            border-radius: 16px;
-            background: #FFF;
-            padding: 20px;
-            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+            border-radius: 18px;
+            background: #FCFBF7;
+            padding: 24px;
+            box-shadow: 0 18px 48px rgba(50, 35, 30, 0.24);
         }
         .course-borrow-dialog h2 {
-            margin: 0 0 10px;
-            font-size: 1.15rem;
+            margin: 0 0 12px;
+            font-size: 1.2rem;
+            color: var(--text-dark);
         }
         .course-borrow-summary {
             margin-bottom: 14px;
-            padding: 10px 12px;
-            border-radius: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
             background: #F5F1E8;
-            color: #76675F;
-            line-height: 1.5;
+            color: #5D4E44;
+            line-height: 1.65;
+            font-size: 0.92rem;
         }
         .course-borrow-actions {
             display: flex;
             justify-content: flex-end;
             gap: 8px;
-            margin-top: 14px;
+            margin-top: 16px;
         }
-        /* 週課表切換工具列 */
-        .calendar-toolbar {
-            display: flex;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-        .calendar-navigation {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-        .calendar-navigation button {
-            padding: 7px 10px;
-            font-size: 0.85rem;
-        }
-        /* 快速跳到之後的週次 */
         .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 14px; }
         .week-jump-label { font-size: 0.85rem; font-weight: bold; color: var(--text-soft); margin-right: 2px; }
         button.week-jump-chip {
@@ -377,93 +451,99 @@
         button.week-jump-chip:hover { background: #EEF3F3; border-color: var(--accent-pink); }
         .week-jump-date { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.82rem; color: var(--text-soft); }
         .week-jump-date input { padding: 5px 8px; border: 1px solid var(--border-soft); border-radius: 8px; font-family: inherit; color: var(--text-dark); }
-        .hidden { display: none !important; }
 
-        /* 統一置中提示視窗（與課表系統一致） */
-        .course-submit-modal {
+        /* 自訂質感提示視窗 */
+        .notice-modal {
             display: none;
             position: fixed;
             inset: 0;
-            z-index: 2200;
-            padding: 18px;
+            z-index: 4500;
             align-items: center;
             justify-content: center;
-            background: rgba(74, 59, 50, 0.48);
+            padding: 20px;
+            background: rgba(62, 49, 40, 0.42);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
         }
-        .course-submit-modal.is-open { display: flex; }
-        .course-submit-dialog {
-            position: relative;
+        .notice-modal.is-open { display: flex; }
+        .notice-dialog {
             width: min(440px, 100%);
-            box-sizing: border-box;
-            padding: 24px 26px;
-            border: 1px solid var(--border-soft);
-            border-radius: 18px;
-            background: var(--card-bg);
-            box-shadow: 0 16px 48px rgba(50, 35, 30, 0.24);
+            background: #FCFBF7;
+            border-radius: 22px;
+            padding: 32px 28px 28px;
             text-align: center;
-            animation: notice-pop 0.18s ease-out;
+            box-shadow: 0 18px 44px rgba(50, 38, 28, 0.22);
+            border: 1px solid rgba(226, 217, 195, 0.7);
+            animation: noticePopIn 0.18s ease-out;
         }
-        .notice-dialog h2 {
-            margin: 0 0 10px;
-            border: 0 !important;
-            padding: 0;
-            justify-content: center;
-            color: var(--text-dark);
-            font-size: 1.18rem;
+        @keyframes noticePopIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .notice-title {
+            margin: 0 0 12px;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #3E3128;
+            letter-spacing: 0.02em;
         }
         .notice-message {
-            max-height: 60vh;
-            overflow-y: auto;
-            overflow-wrap: anywhere;
-            text-align: center;
+            margin: 0 0 24px;
+            font-size: 1.02rem;
             line-height: 1.65;
-            margin: 0;
+            color: #6E6259;
+            white-space: pre-line;
         }
-        .notice-summary {
-            margin: 0;
-            color: #5D4D44;
-            font-size: 0.96rem;
-            line-height: 1.6;
+        .notice-confirm-btn {
+            min-width: 108px;
+            padding: 11px 28px;
+            border-radius: 12px;
+            background-color: #6B5D4D;
+            color: #FFFFFF;
+            font-size: 1rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.15s;
         }
-        .notice-actions {
-            display: flex;
-            justify-content: center;
-            margin-top: 20px;
+        .notice-confirm-btn:hover {
+            background-color: #574B3E;
+            opacity: 1;
         }
-        .notice-actions button {
-            min-width: 110px;
-            padding: 10px 20px;
-            font-size: 0.94rem;
-            border-radius: 10px;
-        }
-        @keyframes notice-pop {
-            from { opacity: 0; transform: translateY(8px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
+
+        .hidden { display: none !important; }
     </style>
+<<<<<<< HEAD
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
+=======
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261213-icons1">
+>>>>>>> fe3f38779f735eecd0d33a2d622ffef6e603b4ab
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
-    <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
+<<<<<<< HEAD
     <script src="/static/module-navigation.js?v=20261216-acc2" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
     <link rel="stylesheet" href="/static/theme.css?v=20261216-merge4">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
+=======
+    <script src="/static/module-navigation.js?v=20261213-notify1" defer></script>
+    <link rel="stylesheet" href="/static/theme.css?v=20261213-forgot1">
+    <link rel="stylesheet" href="/static/icons.css?v=20261213-icons1">
+>>>>>>> fe3f38779f735eecd0d33a2d622ffef6e603b4ab
 </head>
 <body>
 
 <header>
-    <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
+    <h1><i class="ic ic-calendar" aria-hidden="true"></i>暨大管理學院課務系統</h1>
     <div class="user-bar hidden" id="userBar">
         <span id="userDisplay"></span>
         <span id="roleBadge" class="badge"></span>
-        <button type="button" class="btn-secondary" onclick="logout()">登出</button>
+        <button class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;" onclick="logout()">登出</button>
     </div>
 </header>
 
 <div class="auth-wrapper" id="authSection">
     <div class="auth-shell">
-        <!-- 暨南大學品牌區（校徽為學校官方圖檔；山景為自繪示意圖） -->
         <aside class="auth-brand" aria-label="國立暨南國際大學 管理學院">
             <div class="auth-brand-top">
                 <span class="auth-emblem"><img src="/static/ncnu-emblem.png" alt="國立暨南國際大學校徽" width="48" height="48"></span>
@@ -619,7 +699,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label>借用物品（可複選，括號內為剩餘/總庫存）</label>
+                    <label>借用物品（可複選並設定數量）</label>
                     <div class="items-grid" id="itemsCheckboxGroup"></div>
                     <input type="text" id="customItem" placeholder="其他補充物品（選填，可用逗號分隔）" style="margin-top:8px;">
                 </div>
@@ -634,8 +714,8 @@
         </div>
     </div>
 
-    <div id="bookingRightPanel">
-        <div class="card" id="bookingCalendarCard">
+    <div>
+        <div class="card">
             <h2>
                 <span><i class="ic ic-calendar-days" aria-hidden="true"></i>教室當週借用狀況</span>
                 <div class="legend">
@@ -644,18 +724,20 @@
                     <span><i class="legend-dot" style="background:#FB8C00;"></i>待審核預約</span>
                 </div>
             </h2>
-            <div class="form-group" style="margin-bottom:12px;">
-                <label for="calRoomSelect">檢視教室</label>
-                <select id="calRoomSelect" onchange="syncRoomAndLoadWeek(this.value)"></select>
-            </div>
-            <div class="calendar-toolbar">
-                <div class="calendar-navigation" aria-label="週課表日期切換">
-                    <button type="button" class="btn-secondary" onclick="shiftWeek(-7)" aria-label="上一週">上一週</button>
-                    <button type="button" class="btn-secondary" onclick="goTodayWeek()">本週</button>
-                    <button type="button" class="btn-secondary" onclick="shiftWeek(7)" aria-label="下一週">下一週</button>
+            <div class="row-2" style="margin-bottom:12px;">
+                <div class="form-group" style="margin:0;">
+                    <label for="calRoomSelect">檢視教室</label>
+                    <select id="calRoomSelect" onchange="syncRoomAndLoadWeek(this.value)"></select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label>快速切換週次</label>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(-7)"><i class="ic ic-chevron-left" aria-hidden="true"></i>上一週</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="goTodayWeek()">本週</button>
+                        <button type="button" class="btn-secondary" style="flex:1;padding:8px;" onclick="shiftWeek(7)">下一週<i class="ic ic-chevron-right ic-after" aria-hidden="true"></i></button>
+                    </div>
                 </div>
             </div>
-            <!-- 快速跳到幾個月後，或直接選一個日期 -->
             <div class="week-jump" role="group" aria-label="快速跳到之後的週次">
                 <span class="week-jump-label"><i class="ic ic-calendar" aria-hidden="true"></i>跳到</span>
                 <button type="button" class="week-jump-chip" onclick="jumpMonths(1)">1 個月後</button>
@@ -670,7 +752,7 @@
             <div id="calendar"></div>
         </div>
 
-        <div class="card" id="bookingRecordsCard">
+        <div class="card">
             <h2>
                 <span id="recordsTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>借用紀錄</span>
                 <div class="filter-tabs" id="statusFilterTabs">
@@ -681,6 +763,24 @@
                     <div class="filter-tab" onclick="setRecordFilter('returned', this)">已歸還</div>
                 </div>
             </h2>
+            <div class="record-search-bar">
+                <input type="text"
+                       id="recordKeywordInput"
+                       placeholder="🔍 搜尋教室、申請人、物品或借用事由..."
+                       oninput="renderRecords()">
+                <input type="date"
+                       id="recordDateInput"
+                       title="依借用日期篩選"
+                       onchange="renderRecords()">
+                <select id="recordTypeSelect" onchange="renderRecords()">
+                    <option value="all">全部借用類型</option>
+                    <option value="space">僅教室／空間預約</option>
+                    <option value="items">僅純物品借用</option>
+                    <option value="course_item">固定課程物品申請</option>
+                </select>
+                <button type="button" class="record-search-clear" onclick="resetRecordSearch()">清除條件</button>
+                <div class="record-search-count" id="recordSearchCount"></div>
+            </div>
             <div class="record-list" id="recordList">
                 <div style="text-align:center;color:#888;padding:20px;">載入中…</div>
             </div>
@@ -688,6 +788,7 @@
     </div>
 </div>
 
+<!-- 固定課程借用物品視窗 -->
 <div id="courseBorrowModal" class="course-borrow-modal" aria-hidden="true" onclick="closeCourseBorrowModal(event)">
     <section class="course-borrow-dialog" role="dialog" aria-modal="true" aria-labelledby="courseBorrowTitle" onclick="event.stopPropagation()">
         <h2 id="courseBorrowTitle">申請課程借用物品</h2>
@@ -714,72 +815,72 @@
     </section>
 </div>
 
-<div id="noticeModal" class="course-submit-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
-    <section class="course-submit-dialog notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMessage" onclick="event.stopPropagation()">
-        <h2 id="noticeTitle">提示</h2>
-        <div id="noticeMessage" class="notice-message" aria-live="assertive"></div>
-        <div class="notice-actions">
-            <button type="button" id="noticeCloseButton" onclick="closeNoticeModal()">確定</button>
+<!-- 點擊借用色塊詳情與修改/審核視窗 -->
+<div id="bookingDetailModal" class="course-borrow-modal" aria-hidden="true" onclick="closeBookingDetailModal(event)">
+    <section class="course-borrow-dialog" role="dialog" aria-modal="true" aria-labelledby="bookingDetailTitle" onclick="event.stopPropagation()">
+        <h2 id="bookingDetailTitle">借用紀錄詳情</h2>
+        <div id="bookingDetailSummary" class="course-borrow-summary"></div>
+
+        <!-- 管理員審核區塊（僅管理員檢視待審核預約時顯示） -->
+        <div id="adminReviewSection" class="hidden">
+            <div class="form-group">
+                <label for="modalReviewComment">審核意見 / 拒絕理由（若拒絕申請建議填寫原因）</label>
+                <textarea id="modalReviewComment" rows="2" placeholder="例如：該時段教室需進行設備維護，或請準時歸還鑰匙"></textarea>
+            </div>
+            <div class="course-borrow-actions" style="justify-content: space-between; align-items: center;">
+                <button type="button" class="btn-secondary" onclick="closeBookingDetailModal()">關閉</button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" id="modalRejectBtn" class="btn-reject" style="padding:10px 16px; font-size:0.92rem;" onclick="submitReviewFromModal('rejected')">拒絕申請</button>
+                    <button type="button" id="modalApproveBtn" class="btn-approve" style="padding:10px 16px; font-size:0.92rem;" onclick="submitReviewFromModal('approved')">通過審核</button>
+                </div>
+            </div>
         </div>
+
+        <!-- 申請人修改與刪除區塊（管理員不顯示） -->
+        <form id="bookingEditForm" onsubmit="submitBookingTimeEdit(event)">
+            <input type="hidden" id="editBookingId">
+            <div id="bookingEditFields">
+                <div class="form-group">
+                    <label for="editBookingDate">借用日期</label>
+                    <input type="date" id="editBookingDate" required onchange="refreshEditItemStock()">
+                </div>
+                <div class="row-2">
+                    <div class="form-group">
+                        <label for="editBookingStart">開始時間</label>
+                        <select id="editBookingStart" required onchange="refreshEditItemStock()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="editBookingEnd">結束時間</label>
+                        <select id="editBookingEnd" required onchange="refreshEditItemStock()"></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>借用物品（可複選並修改數量）</label>
+                    <div class="items-grid" id="editItemsCheckboxGroup"></div>
+                    <input type="text" id="editCustomItem" placeholder="其他補充物品（選填，可用逗號分隔）" style="margin-top:8px;">
+                </div>
+            </div>
+            <div class="course-borrow-actions" style="justify-content: space-between; align-items: center;">
+                <button type="button" id="deleteBookingDetailBtn" class="btn-reject hidden" style="padding:10px 14px; font-size:0.92rem;" onclick="deleteBookingFromModal()">刪除預約</button>
+                <div style="display:flex; gap:8px; margin-left:auto;">
+                    <button type="button" class="btn-secondary" onclick="closeBookingDetailModal()">關閉</button>
+                    <button type="submit" id="editBookingSubmitBtn">儲存修改</button>
+                </div>
+            </div>
+        </form>
     </section>
 </div>
 
+<!-- 質感通知彈跳視窗 -->
+<div id="noticeModal" class="notice-modal" aria-hidden="true" onclick="closeNoticeModal(event)">
+    <div class="notice-dialog" role="alertdialog" aria-modal="true" aria-labelledby="noticeModalTitle" aria-describedby="noticeModalMessage" onclick="event.stopPropagation()">
+        <h3 id="noticeModalTitle" class="notice-title">系統提示</h3>
+        <p id="noticeModalMessage" class="notice-message"></p>
+        <button type="button" id="noticeModalConfirmBtn" class="notice-confirm-btn" onclick="closeNoticeModal()">確定</button>
+    </div>
+</div>
+
 <script>
-    const noticeQueue = [];
-    let noticeReturnFocusElement = null;
-
-    function showCenteredNotice(message, title = '提示') {
-        const modal = document.getElementById('noticeModal');
-        if (!modal.classList.contains('is-open')) {
-            noticeReturnFocusElement = document.activeElement;
-        }
-        noticeQueue.push({
-            message: String(message ?? ''),
-            title: String(title || '提示')
-        });
-        if (!modal.classList.contains('is-open')) {
-            displayNextNotice();
-        }
-    }
-
-    function displayNextNotice() {
-        if (noticeQueue.length === 0) return;
-        const nextNotice = noticeQueue.shift();
-        document.getElementById('noticeTitle').textContent = nextNotice.title;
-        const container = document.getElementById('noticeMessage');
-        container.replaceChildren();
-        const p = document.createElement('p');
-        p.className = 'notice-summary';
-        p.textContent = nextNotice.message;
-        container.appendChild(p);
-        const modal = document.getElementById('noticeModal');
-        modal.classList.add('is-open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.getElementById('noticeCloseButton').focus();
-    }
-
-    function closeNoticeModal(event) {
-        if (event && event.target !== event.currentTarget) return;
-        const modal = document.getElementById('noticeModal');
-        if (!modal.classList.contains('is-open')) return;
-        if (noticeQueue.length > 0) {
-            displayNextNotice();
-            return;
-        }
-        modal.classList.remove('is-open');
-        modal.setAttribute('aria-hidden', 'true');
-        if (noticeReturnFocusElement?.isConnected) {
-            noticeReturnFocusElement.focus();
-        }
-        noticeReturnFocusElement = null;
-    }
-
-    window.alert = showCenteredNotice;
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-            closeNoticeModal();
-        }
-    });
     const API = '/api';
     let rooms = [];
     let allRecords = [];
@@ -794,7 +895,7 @@
         '18:30', '19:30', '20:30', '21:30'
     ];
     const TIME_SLOTS_END = [
-        '09:00', '10:00', '11:00', '12:00', '13:00',
+        '09:00', '10:00', '11:00', '12:00', '13:20',
         '14:20', '15:20', '16:20', '17:20', '18:20',
         '19:20', '20:20', '21:20', '22:20'
     ];
@@ -822,6 +923,39 @@
             .replace(/>/g, '\u0026gt;')
             .replace(/"/g, '\u0026quot;')
             .replace(/'/g, '\u0026#39;');
+    }
+
+    function showNotice(message, customTitle = '') {
+        const raw = String(message ?? '');
+        let title = customTitle;
+        let body = raw;
+
+        if (!title && raw.includes('：')) {
+            const idx = raw.indexOf('：');
+            const prefix = raw.slice(0, idx).trim();
+            if (prefix.length > 0 && prefix.length <= 12) {
+                title = prefix;
+                body = raw.slice(idx + 1).trim();
+            }
+        }
+        if (!title) {
+            title = raw.includes('已送出') || raw.includes('成功') ? '操作完成' : '系統提示';
+        }
+
+        document.getElementById('noticeModalTitle').textContent = title;
+        document.getElementById('noticeModalMessage').textContent = body;
+
+        const modal = document.getElementById('noticeModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('noticeModalConfirmBtn').focus();
+    }
+
+    function closeNoticeModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('noticeModal');
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
     }
 
     function getUser() {
@@ -902,15 +1036,15 @@
             });
             const data = await res.json();
             if (!res.ok) {
-                alert(data.detail || '註冊失敗');
+                showNotice(data.detail || '註冊失敗', '註冊失敗');
                 return;
             }
-            alert('註冊申請已送出！請先用管理員 (admin) 到「學期課程排課」頁面審核通過，即可登入使用。');
+            showNotice('註冊申請已送出！請先用管理員 (admin) 到「學期課程排課」頁面審核通過，即可登入使用。', '申請已送出');
             e.target.reset();
             toggleRegDepartment();
             switchAuthTab('login');
         } catch {
-            alert('無法連線至後端伺服器');
+            showNotice('無法連線至後端伺服器', '連線錯誤');
         }
     }
 
@@ -926,15 +1060,15 @@
             });
             const data = await res.json();
             if (!res.ok) {
-                alert(data.detail || '登入失敗');
+                showNotice(data.detail || '登入失敗', '登入失敗');
                 return;
             }
             localStorage.setItem('se_user', JSON.stringify(data.user));
             localStorage.setItem('se_token', data.token);
             e.target.reset();
-            window.location.href = '/';
+            checkAuth();
         } catch {
-            alert('無法連線至後端伺服器');
+            showNotice('無法連線至後端伺服器', '連線錯誤');
         }
     }
 
@@ -959,7 +1093,7 @@
 
         if (isLoggedIn) {
             const isAdmin = user.role === 'admin';
-            const roleMap = { admin: '系統管理員', teacher: '授課老師', student: '學生' };
+            const roleMap = { admin: '管理員', teacher: '授課老師', student: '學生' };
             document.getElementById('userDisplay').textContent = `您好，${user.full_name}`;
             document.getElementById('roleBadge').textContent = roleMap[user.role] || user.role;
 
@@ -968,31 +1102,78 @@
 
             document.getElementById('recordsTitle').innerHTML = '<i class="ic ic-clipboard" aria-hidden="true"></i>' +
                 (isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄');
-            const recordsTabBtn = document.querySelector('#bookingRightPanel > .subtabs .subtab:nth-of-type(2)');
-            if (recordsTabBtn) {
-                const icon = recordsTabBtn.querySelector('i');
-                recordsTabBtn.replaceChildren();
-                if (icon) recordsTabBtn.appendChild(icon);
-                recordsTabBtn.appendChild(document.createTextNode(isAdmin ? '申請審核與領用/歸還管理' : '我的預約借用紀錄'));
-            }
             initApp();
         }
     }
 
+    function handleZeroStockClick(event, itemName) {
+        event.preventDefault();
+        showNotice(`「${itemName}」在該時段剩餘數量為 0，無法借用！`, '無法借用');
+    }
+
+    function toggleItemQtyInput(checkbox, maxStock) {
+        const row = checkbox.closest('.item-row');
+        const qtyInput = row ? row.querySelector('.item-qty-input') : null;
+        if (!qtyInput) return;
+        qtyInput.disabled = !checkbox.checked;
+        if (checkbox.checked && (!qtyInput.value || Number(qtyInput.value) < 1)) {
+            qtyInput.value = 1;
+        }
+        if (Number(qtyInput.value) > maxStock) {
+            qtyInput.value = maxStock;
+        }
+    }
+
+    function clampItemQty(input, maxStock, itemName) {
+        let val = parseInt(input.value, 10);
+        if (isNaN(val) || val < 1) {
+            input.value = 1;
+            return;
+        }
+        if (val > maxStock) {
+            input.value = maxStock;
+            showNotice(`「${itemName}」在該時段最多僅剩 ${maxStock} 個！`, '超過可借數量');
+        }
+    }
+
     function renderBorrowItems(itemsStock) {
-        const prevChecked = new Set(
-            Array.from(document.querySelectorAll('input[name="borrowItem"]:checked')).map(el => el.value)
-        );
+        const prevState = new Map();
+        document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
+            const cb = row.querySelector('input[name="borrowItem"]');
+            const qty = row.querySelector('.item-qty-input');
+            if (cb) prevState.set(cb.value, { checked: cb.checked, qty: qty ? Number(qty.value) : 1 });
+        });
+
         document.getElementById('itemsCheckboxGroup').innerHTML = itemsStock.map(item => {
             const isOutOfStock = item.available <= 0;
-            const checkedAttr = (!isOutOfStock && prevChecked.has(item.name)) ? 'checked' : '';
-            const disabledAttr = isOutOfStock ? 'disabled' : '';
+            const prev = prevState.get(item.name);
+            const isChecked = !isOutOfStock && prev?.checked;
+            const safeQty = isOutOfStock ? 0 : Math.min(Math.max(1, prev?.qty || 1), item.available);
             const stockColor = isOutOfStock ? '#E53935' : '#7A6A5E';
+            const zeroClickAttr = isOutOfStock ? `onclick="handleZeroStockClick(event, '${escapeHtml(item.name)}')"` : '';
+
             return `
-                <label class="item-check" style="${isOutOfStock ? 'opacity:0.55;cursor:not-allowed;' : ''}">
-                    <input type="checkbox" name="borrowItem" value="${escapeHtml(item.name)}" ${checkedAttr} ${disabledAttr}>
-                    <span>${escapeHtml(item.name)} <small style="color:${stockColor};">(${item.available}/${item.total})</small></span>
-                </label>
+                <div class="item-row" style="${isOutOfStock ? 'opacity:0.62;' : ''}" ${zeroClickAttr}>
+                    <label class="item-check" style="${isOutOfStock ? 'cursor:not-allowed;' : ''}">
+                        <input type="checkbox"
+                               name="borrowItem"
+                               value="${escapeHtml(item.name)}"
+                               ${isChecked ? 'checked' : ''}
+                               ${isOutOfStock ? 'disabled' : ''}
+                               onchange="toggleItemQtyInput(this, ${item.available})">
+                        <span>${escapeHtml(item.name)} <small style="color:${stockColor};">(${item.available}/${item.total})</small></span>
+                    </label>
+                    <div class="item-qty-box">
+                        <span>數量</span>
+                        <input type="number"
+                               class="item-qty-input"
+                               min="1"
+                               max="${Math.max(1, item.available)}"
+                               value="${safeQty}"
+                               ${isChecked ? '' : 'disabled'}
+                               onchange="clampItemQty(this, ${item.available}, '${escapeHtml(item.name)}')">
+                    </div>
+                </div>
             `;
         }).join('');
     }
@@ -1013,8 +1194,14 @@
     }
 
     async function initApp() {
-        document.getElementById('bStart').innerHTML = TIME_SLOTS_START.map(t => `<option value="${t}">${t}</option>`).join('');
-        document.getElementById('bEnd').innerHTML = TIME_SLOTS_END.map(t => `<option value="${t}">${t}</option>`).join('');
+        const startOptionsHtml = TIME_SLOTS_START.map(t => `<option value="${t}">${t}</option>`).join('');
+        const endOptionsHtml = TIME_SLOTS_END.map(t => `<option value="${t}">${t}</option>`).join('');
+
+        document.getElementById('bStart').innerHTML = startOptionsHtml;
+        document.getElementById('bEnd').innerHTML = endOptionsHtml;
+        document.getElementById('editBookingStart').innerHTML = startOptionsHtml;
+        document.getElementById('editBookingEnd').innerHTML = endOptionsHtml;
+
         document.getElementById('bStart').value = '13:30';
         document.getElementById('bEnd').value = '15:20';
         const todayStr = formatDate(new Date());
@@ -1029,27 +1216,14 @@
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
 
-            const requestedRoomId = new URLSearchParams(window.location.search).get('room');
-            if (requestedRoomId && rooms.some(r => String(r.room_id) === String(requestedRoomId))) {
-                document.getElementById('bRoomId').value = String(requestedRoomId);
-                document.getElementById('calRoomSelect').value = String(requestedRoomId);
-            }
-
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
-            } else {
-                document.getElementById('itemsCheckboxGroup').innerHTML = (opt.items || []).map(item => `
-                    <label class="item-check">
-                        <input type="checkbox" name="borrowItem" value="${escapeHtml(item)}">
-                        <span>${escapeHtml(item)}</span>
-                    </label>
-                `).join('');
             }
 
             await loadWeeklyCalendar();
             await loadRecords();
         } catch (err) {
-            alert(err.message);
+            showNotice(err.message);
         }
     }
 
@@ -1123,15 +1297,6 @@
             const d = new Date(currentWeekMonday);
             d.setDate(d.getDate() + (c.day_of_week - 1));
             const dateStr = formatDate(d);
-            if (c.start_date && dateStr < c.start_date) return;
-            if (c.end_date && dateStr > c.end_date) return;
-            if (c.week_parity === 'odd' || c.week_parity === 'even') {
-                const [sy, sm, sd] = (c.start_date || '2026-09-07').split('-').map(Number);
-                const startD = new Date(sy, sm - 1, sd);
-                const weekNum = Math.floor((d - startD) / (7 * 24 * 60 * 60 * 1000)) + 1;
-                if (c.week_parity === 'odd' && weekNum % 2 !== 1) return;
-                if (c.week_parity === 'even' && weekNum % 2 !== 0) return;
-            }
             const isOwnCourse = user?.role === 'teacher' && Number(c.teacher_id) === Number(user.user_id);
             events.push({
                 title: `[固定課] ${c.course_name} (${c.teacher_name})`,
@@ -1142,6 +1307,7 @@
                 borderWidth: isOwnCourse ? 4 : 1,
                 classNames: isOwnCourse ? ['own-course-event'] : [],
                 extendedProps: {
+                    eventType: 'course',
                     courseId: c.course_id,
                     courseName: c.course_name,
                     teacherId: c.teacher_id,
@@ -1158,7 +1324,22 @@
                 start: `${b.booking_date}T${b.start_time}`,
                 end: `${b.booking_date}T${b.end_time}`,
                 backgroundColor: isApproved ? '#735D4C' : '#FB8C00',
-                borderColor: 'transparent'
+                borderColor: 'transparent',
+                classNames: ['booking-event-clickable'],
+                extendedProps: {
+                    eventType: 'booking',
+                    bookingId: b.booking_id,
+                    userId: b.user_id,
+                    borrowerName: b.borrower_name,
+                    borrowerRole: b.borrower_role,
+                    bookingDate: b.booking_date,
+                    startTime: b.start_time.slice(0, 5),
+                    endTime: b.end_time.slice(0, 5),
+                    borrowedItems: b.borrowed_items || [],
+                    purpose: b.purpose,
+                    reviewStatus: b.review_status,
+                    pickupStatus: b.pickup_status
+                }
             });
         });
 
@@ -1178,11 +1359,17 @@
                 eventDidMount: info => {
                     if (info.event.extendedProps.isOwnCourse) {
                         info.el.title = '點擊申請此課程的借用物品';
+                    } else if (info.event.extendedProps.eventType === 'booking') {
+                        info.el.title = '點擊檢視借用詳情';
                     }
                 },
                 eventClick: info => {
-                    if (!info.event.extendedProps.isOwnCourse) return;
-                    openCourseBorrowModal(info.event);
+                    const props = info.event.extendedProps;
+                    if (props.eventType === 'course' && props.isOwnCourse) {
+                        openCourseBorrowModal(info.event);
+                    } else if (props.eventType === 'booking') {
+                        openBookingDetailModal(props);
+                    }
                 },
                 events
             });
@@ -1191,6 +1378,288 @@
             calendar.gotoDate(weekStr);
             calendar.removeAllEvents();
             calendar.addEventSource(events);
+        }
+    }
+
+    function parseClientItemQty(rawItem) {
+        const text = String(rawItem || '').trim();
+        const m = text.match(/^(.+?)\s*[xX×*]\s*(\d+)$/);
+        if (m) {
+            return { name: m[1].trim(), qty: Math.max(1, parseInt(m[2], 10)) };
+        }
+        return { name: text, qty: 1 };
+    }
+
+    function renderEditBorrowItems(itemsStock, canEdit, initialSelectedMap = null) {
+        const container = document.getElementById('editItemsCheckboxGroup');
+        const currentMap = new Map();
+
+        if (initialSelectedMap) {
+            initialSelectedMap.forEach((qty, name) => currentMap.set(name, { checked: true, qty }));
+        } else {
+            container.querySelectorAll('.item-row').forEach(row => {
+                const cb = row.querySelector('input[name="editBorrowItem"]');
+                const qty = row.querySelector('.item-qty-input');
+                if (cb) currentMap.set(cb.value, { checked: cb.checked, qty: qty ? Number(qty.value) : 1 });
+            });
+        }
+
+        container.innerHTML = itemsStock.map(item => {
+            const prev = currentMap.get(item.name);
+            const ownReserved = initialSelectedMap ? (initialSelectedMap.get(item.name) || 0) : 0;
+            const effectiveMax = item.available + ownReserved;
+            const isOutOfStock = effectiveMax <= 0 && !prev?.checked;
+            const isChecked = !!prev?.checked && !isOutOfStock;
+            const safeQty = isOutOfStock ? 0 : Math.min(Math.max(1, prev?.qty || 1), Math.max(1, effectiveMax));
+            const stockColor = isOutOfStock ? '#E53935' : '#7A6A5E';
+            const zeroClickAttr = (isOutOfStock && canEdit) ? `onclick="handleZeroStockClick(event, '${escapeHtml(item.name)}')"` : '';
+
+            return `
+                <div class="item-row" style="${isOutOfStock ? 'opacity:0.62;' : ''}" ${zeroClickAttr}>
+                    <label class="item-check" style="${(!canEdit || isOutOfStock) ? 'cursor:not-allowed;' : ''}">
+                        <input type="checkbox"
+                               name="editBorrowItem"
+                               value="${escapeHtml(item.name)}"
+                               ${isChecked ? 'checked' : ''}
+                               ${(!canEdit || isOutOfStock) ? 'disabled' : ''}
+                               onchange="toggleItemQtyInput(this, ${Math.max(1, effectiveMax)})">
+                        <span>${escapeHtml(item.name)} <small style="color:${stockColor};">(${item.available}/${item.total})</small></span>
+                    </label>
+                    <div class="item-qty-box">
+                        <span>數量</span>
+                        <input type="number"
+                               class="item-qty-input"
+                               min="1"
+                               max="${Math.max(1, effectiveMax)}"
+                               value="${safeQty}"
+                               ${(!canEdit || !isChecked) ? 'disabled' : ''}
+                               onchange="clampItemQty(this, ${Math.max(1, effectiveMax)}, '${escapeHtml(item.name)}')">
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function refreshEditItemStock(initialSelectedMap = null, canEditOverride = null) {
+        const d = document.getElementById('editBookingDate').value;
+        const s = document.getElementById('editBookingStart').value;
+        const e = document.getElementById('editBookingEnd').value;
+        if (!d || !s || !e || s >= e) return;
+
+        const canEdit = canEditOverride !== null
+            ? canEditOverride
+            : !document.getElementById('editBookingDate').disabled;
+
+        try {
+            const opt = await api(`/bookings/options?booking_date=${d}&start_time=${s}:00&end_time=${e}:00`);
+            if (opt.items_stock) {
+                renderEditBorrowItems(opt.items_stock, canEdit, initialSelectedMap);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    function closeBookingDetailModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('bookingDetailModal');
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    async function openBookingDetailModal(props) {
+        const user = getUser();
+        const isAdmin = user?.role === 'admin';
+        const isOwner = Number(props.userId) === Number(user?.user_id);
+        const canOwnerEdit = !isAdmin && isOwner && props.pickupStatus !== 'picked_up' && props.pickupStatus !== 'returned';
+
+        const roleLabel = props.borrowerRole === 'teacher' ? '授課教授' : (props.borrowerRole === 'admin' ? '管理員' : '學生');
+        const statusLabel = props.reviewStatus === 'approved' ? '已通過審核' : '待審核';
+        const itemsText = props.borrowedItems.length ? props.borrowedItems.join('、') : '無額外借用物品（僅教室空間）';
+
+        document.getElementById('bookingDetailSummary').innerHTML = `
+            <div><strong>申請人（${roleLabel}）：</strong>${escapeHtml(props.borrowerName)}</div>
+            <div><strong>目前時段：</strong>${escapeHtml(props.bookingDate)} ${escapeHtml(props.startTime)} ~ ${escapeHtml(props.endTime)}</div>
+            <div><strong>借用物品：</strong>${escapeHtml(itemsText)}</div>
+            <div><strong>借用事由：</strong>${escapeHtml(props.purpose)}</div>
+            <div><strong>審核狀態：</strong>${statusLabel}</div>
+        `;
+
+        document.getElementById('editBookingId').value = String(props.bookingId);
+
+        const adminReviewSection = document.getElementById('adminReviewSection');
+        const bookingEditForm = document.getElementById('bookingEditForm');
+        const bookingEditFields = document.getElementById('bookingEditFields');
+
+        if (isAdmin) {
+            if (props.reviewStatus === 'pending') {
+                adminReviewSection.classList.remove('hidden');
+                bookingEditForm.classList.add('hidden');
+                document.getElementById('modalReviewComment').value = '';
+            } else {
+                adminReviewSection.classList.add('hidden');
+                bookingEditForm.classList.remove('hidden');
+                bookingEditFields.classList.add('hidden');
+                document.getElementById('editBookingSubmitBtn').classList.add('hidden');
+                document.getElementById('deleteBookingDetailBtn').classList.add('hidden');
+            }
+        } else {
+            adminReviewSection.classList.add('hidden');
+            bookingEditForm.classList.remove('hidden');
+            bookingEditFields.classList.remove('hidden');
+
+            document.getElementById('editBookingDate').value = props.bookingDate;
+            const startSel = document.getElementById('editBookingStart');
+            const endSel = document.getElementById('editBookingEnd');
+            startSel.value = props.startTime;
+            endSel.value = props.endTime;
+
+            const standardNames = new Set(['鑰匙', '投影筆', '筆電', '無線麥克風', '延長線', 'HDMI轉接頭']);
+            const selectedMap = new Map();
+            const customItems = [];
+
+            (props.borrowedItems || []).forEach(raw => {
+                const parsed = parseClientItemQty(raw);
+                if (standardNames.has(parsed.name)) {
+                    selectedMap.set(parsed.name, (selectedMap.get(parsed.name) || 0) + parsed.qty);
+                } else if (raw) {
+                    customItems.push(raw);
+                }
+            });
+
+            const customInput = document.getElementById('editCustomItem');
+            customInput.value = customItems.join('、');
+            customInput.disabled = !canOwnerEdit;
+
+            document.getElementById('editBookingDate').disabled = !canOwnerEdit;
+            startSel.disabled = !canOwnerEdit;
+            endSel.disabled = !canOwnerEdit;
+            document.getElementById('editBookingSubmitBtn').classList.toggle('hidden', !canOwnerEdit);
+            document.getElementById('deleteBookingDetailBtn').classList.toggle('hidden', !canOwnerEdit);
+
+            await refreshEditItemStock(selectedMap, canOwnerEdit);
+        }
+
+        const modal = document.getElementById('bookingDetailModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+
+    async function submitReviewFromModal(status) {
+        const bookingId = document.getElementById('editBookingId').value;
+        const comment = document.getElementById('modalReviewComment').value.trim();
+        if (!bookingId) return;
+
+        if (status === 'rejected' && !comment) {
+            showNotice('請輸入拒絕理由，方便申請人了解退件原因！', '請填寫拒絕理由');
+            document.getElementById('modalReviewComment').focus();
+            return;
+        }
+
+        const approveBtn = document.getElementById('modalApproveBtn');
+        const rejectBtn = document.getElementById('modalRejectBtn');
+        approveBtn.disabled = true;
+        rejectBtn.disabled = true;
+
+        try {
+            const res = await api(`/bookings/${bookingId}/review?booking_type=space`, {
+                method: 'PUT',
+                body: JSON.stringify({ review_status: status, review_comment: comment })
+            });
+            closeBookingDetailModal();
+            showNotice(
+                status === 'approved' ? '已通過該筆預約審核！' : '已拒絕該筆預約申請！',
+                res.message || '審核完成'
+            );
+            await loadWeeklyCalendar();
+            await loadRecords();
+            await refreshItemStock();
+        } catch (err) {
+            showNotice(err.message);
+        } finally {
+            approveBtn.disabled = false;
+            rejectBtn.disabled = false;
+        }
+    }
+
+    async function submitBookingTimeEdit(event) {
+        event.preventDefault();
+        const bookingId = document.getElementById('editBookingId').value;
+        const newDate = document.getElementById('editBookingDate').value;
+        const newStart = document.getElementById('editBookingStart').value;
+        const newEnd = document.getElementById('editBookingEnd').value;
+
+        if (newStart >= newEnd) {
+            showNotice('結束時間必須晚於開始時間', '時間錯誤');
+            return;
+        }
+
+        const editedItems = [];
+        document.querySelectorAll('#editItemsCheckboxGroup .item-row').forEach(row => {
+            const cb = row.querySelector('input[name="editBorrowItem"]');
+            const qtyInput = row.querySelector('.item-qty-input');
+            if (cb && cb.checked) {
+                const qty = Math.max(1, parseInt(qtyInput?.value || '1', 10));
+                editedItems.push(qty > 1 ? `${cb.value} x${qty}` : cb.value);
+            }
+        });
+
+        const customRaw = document.getElementById('editCustomItem').value.trim();
+        if (customRaw) {
+            customRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean).forEach(item => {
+                if (!editedItems.includes(item)) editedItems.push(item);
+            });
+        }
+
+        const btn = document.getElementById('editBookingSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = '儲存中...';
+
+        try {
+            const res = await api(`/bookings/${bookingId}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    booking_date: newDate,
+                    start_time: `${newStart}:00`,
+                    end_time: `${newEnd}:00`,
+                    borrowed_items: editedItems
+                })
+            });
+            closeBookingDetailModal();
+            showNotice(res.message);
+            await loadWeeklyCalendar();
+            await loadRecords();
+            await refreshItemStock();
+        } catch (err) {
+            showNotice(err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '儲存修改';
+        }
+    }
+
+    async function deleteBookingFromModal() {
+        const bookingId = document.getElementById('editBookingId').value;
+        if (!bookingId) return;
+        if (!confirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。')) return;
+
+        const btn = document.getElementById('deleteBookingDetailBtn');
+        btn.disabled = true;
+        btn.textContent = '刪除中...';
+
+        try {
+            const res = await api(`/bookings/${bookingId}?booking_type=space`, { method: 'DELETE' });
+            closeBookingDetailModal();
+            showNotice(res.message, '已刪除預約');
+            await loadWeeklyCalendar();
+            await loadRecords();
+            await refreshItemStock();
+        } catch (err) {
+            showNotice(err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '刪除預約';
         }
     }
 
@@ -1259,12 +1728,12 @@
                 body: JSON.stringify(payload)
             });
             closeCourseBorrowModal();
-            alert(response.message || '課程物品申請已送出');
+            showNotice(response.message || '課程物品申請已送出', '申請已送出');
             await loadWeeklyCalendar();
             await loadRecords();
             await refreshItemStock();
         } catch (error) {
-            alert(error.message);
+            showNotice(error.message);
         } finally {
             button.disabled = false;
         }
@@ -1282,7 +1751,16 @@
         }
 
         try {
-            const checked = Array.from(document.querySelectorAll('input[name="borrowItem"]:checked')).map(el => el.value);
+            const checked = [];
+            document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
+                const cb = row.querySelector('input[name="borrowItem"]');
+                const qtyInput = row.querySelector('.item-qty-input');
+                if (cb && cb.checked) {
+                    const qty = Math.max(1, parseInt(qtyInput?.value || '1', 10));
+                    checked.push(qty > 1 ? `${cb.value} x${qty}` : cb.value);
+                }
+            });
+
             const customRaw = document.getElementById('customItem').value.trim();
             if (customRaw) {
                 customRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean).forEach(item => {
@@ -1302,7 +1780,7 @@
             };
 
             const res = await api('/bookings', { method: 'POST', body: JSON.stringify(payload) });
-            alert(res.message);
+            showNotice(res.message);
             document.getElementById('bPurpose').value = '';
             document.getElementById('customItem').value = '';
             document.querySelectorAll('input[name="borrowItem"]').forEach(cb => cb.checked = false);
@@ -1310,7 +1788,7 @@
             await loadRecords();
             await refreshItemStock();
         } catch (err) {
-            alert(err.message);
+            showNotice(err.message);
         } finally {
             isSubmittingBooking = false;
             if (submitBtn) {
@@ -1332,21 +1810,68 @@
         renderRecords();
     }
 
+    function resetRecordSearch() {
+        const kw = document.getElementById('recordKeywordInput');
+        const dt = document.getElementById('recordDateInput');
+        const tp = document.getElementById('recordTypeSelect');
+        if (kw) kw.value = '';
+        if (dt) dt.value = '';
+        if (tp) tp.value = 'all';
+        renderRecords();
+    }
+
     function renderRecords() {
         const user = getUser();
         const isAdmin = user?.role === 'admin';
+
+        const keyword = (document.getElementById('recordKeywordInput')?.value || '').trim().toLowerCase();
+        const targetDate = document.getElementById('recordDateInput')?.value || '';
+        const targetType = document.getElementById('recordTypeSelect')?.value || 'all';
+
         const filtered = allRecords.filter(r => {
-            if (currentFilter === 'all') return true;
-            if (currentFilter === 'pending') return r.review_status === 'pending';
-            if (currentFilter === 'approved') return r.review_status === 'approved';
-            if (currentFilter === 'picked_up') return r.pickup_status === 'picked_up';
-            if (currentFilter === 'returned') return r.pickup_status === 'returned';
+            if (currentFilter === 'pending' && r.review_status !== 'pending') return false;
+            if (currentFilter === 'approved' && r.review_status !== 'approved') return false;
+            if (currentFilter === 'picked_up' && r.pickup_status !== 'picked_up') return false;
+            if (currentFilter === 'returned' && r.pickup_status !== 'returned') return false;
+
+            if (targetDate && r.booking_date !== targetDate) return false;
+
+            if (targetType === 'course_item' && r.booking_type !== 'course_item') return false;
+            if (targetType === 'space' && (r.booking_type === 'course_item' || !r.room_id)) return false;
+            if (targetType === 'items' && (r.booking_type === 'course_item' || r.room_id)) return false;
+
+            if (keyword) {
+                const searchableText = [
+                    r.room_code,
+                    r.room_name,
+                    r.borrower_name,
+                    r.purpose,
+                    r.course_name,
+                    r.review_comment,
+                    r.booking_date,
+                    ...(r.borrowed_items || [])
+                ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+
+                if (!searchableText.includes(keyword)) return false;
+            }
+
             return true;
         });
 
+        const countEl = document.getElementById('recordSearchCount');
+        if (countEl) {
+            const hasSearchCondition = Boolean(keyword || targetDate || targetType !== 'all' || currentFilter !== 'all');
+            countEl.textContent = hasSearchCondition
+                ? `共篩選出 ${filtered.length} 筆符合的紀錄（總計 ${allRecords.length} 筆）`
+                : `共 ${allRecords.length} 筆借用紀錄`;
+        }
+
         const list = document.getElementById('recordList');
         if (!filtered.length) {
-            list.innerHTML = '<div style="text-align:center;color:#888;padding:24px;">目前沒有符合條件的借用紀錄</div>';
+            list.innerHTML = '<div style="text-align:center;color:#888;padding:24px;">目前沒有符合查詢條件的借用紀錄</div>';
             return;
         }
 
@@ -1430,20 +1955,15 @@
     }
 
     async function deleteBooking(id, type = 'space') {
-        const confirmed = await showUiConfirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。', {
-            title: '確認取消預約',
-            confirmText: '確認刪除',
-            danger: true
-        });
-        if (!confirmed) return;
+        if (!confirm('確定要取消並刪除這筆預約紀錄嗎？刪除後將無法復原。')) return;
         try {
             const res = await api(`/bookings/${id}?booking_type=${encodeURIComponent(type)}`, { method: 'DELETE' });
-            alert(res.message);
+            showNotice(res.message, '已取消預約');
             await loadWeeklyCalendar();
             await loadRecords();
             await refreshItemStock();
         } catch (err) {
-            alert(err.message);
+            showNotice(err.message);
         }
     }
 
@@ -1459,7 +1979,7 @@
             await loadRecords();
             await refreshItemStock();
         } catch (err) {
-            alert(err.message);
+            showNotice(err.message);
         }
     }
 
@@ -1472,48 +1992,19 @@
             await loadRecords();
             await refreshItemStock();
         } catch (err) {
-            alert(err.message);
+            showNotice(err.message);
         }
     }
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             closeCourseBorrowModal();
+            closeBookingDetailModal();
+            closeNoticeModal();
         }
     });
 
     checkAuth();
-</script>
-<script src="/static/subtabs.js?v=20261213-icons1"></script>
-<script>
-    (function () {
-        const rightPanel = document.getElementById('bookingRightPanel');
-        if (!rightPanel || !window.SubTabs) return;
-        window.bookingRightTabs = SubTabs.create(rightPanel, [
-            { id: 'calendar', icon: 'calendar-days', label: '教室當週借用狀況', panels: [document.getElementById('bookingCalendarCard')] },
-            { id: 'records', icon: 'clipboard', label: '我的預約借用紀錄', panels: [document.getElementById('bookingRecordsCard')] }
-        ], {
-            key: 'bookings-right',
-            label: '借用檢視',
-            onChange: id => {
-                if (id === 'calendar' && typeof calendar !== 'undefined' && calendar) {
-                    requestAnimationFrame(() => calendar.updateSize());
-                }
-            }
-        });
-        try {
-            const currentUser = JSON.parse(localStorage.getItem('se_user') || 'null');
-            if (currentUser?.role === 'admin') {
-                const recordsTabBtn = rightPanel.querySelector(':scope > .subtabs .subtab:nth-of-type(2)');
-                if (recordsTabBtn) {
-                    const icon = recordsTabBtn.querySelector('i');
-                    recordsTabBtn.replaceChildren();
-                    if (icon) recordsTabBtn.appendChild(icon);
-                    recordsTabBtn.appendChild(document.createTextNode('申請審核與領用/歸還管理'));
-                }
-            }
-        } catch (e) { /* 忽略 */ }
-    })();
 </script>
 </body>
 </html>

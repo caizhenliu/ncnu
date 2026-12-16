@@ -1,5 +1,6 @@
+import re
 from datetime import date, timedelta
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from database import get_db_connection
@@ -27,6 +28,13 @@ class BookingCreate(BaseModel):
     purpose: str = Field(..., min_length=1, max_length=255)
 
 
+class BookingTimeUpdate(BaseModel):
+    booking_date: date
+    start_time: str
+    end_time: str
+    borrowed_items: Optional[List[str]] = None
+
+
 class BookingReview(BaseModel):
     review_status: str  # 'approved' 或 'rejected'
     review_comment: Optional[str] = None
@@ -34,6 +42,37 @@ class BookingReview(BaseModel):
 
 class BookingPickupUpdate(BaseModel):
     pickup_status: str  # 'picked_up' 或 'returned'
+
+
+def parse_item_qty(raw_item: str) -> Tuple[str, int]:
+    """解析物品名稱與數量，例如 '筆電 x2' -> ('筆電', 2)，'鑰匙' -> ('鑰匙', 1)"""
+    text = (raw_item or "").strip()
+    match = re.match(r"^(.+?)\s*[xX×*]\s*(\d+)$", text)
+    if match:
+        name = match.group(1).strip()
+        qty = max(1, int(match.group(2)))
+        return name, qty
+    return text, 1
+
+
+def normalize_borrowed_items(items: List[str]) -> List[str]:
+    """合併相同物品的借用數量，數量為 1 維持原名，大於 1 格式化為 '名稱 x數量'"""
+    merged = {}
+    order = []
+    for raw in items or []:
+        name, qty = parse_item_qty(raw)
+        if not name:
+            continue
+        if name not in merged:
+            merged[name] = 0
+            order.append(name)
+        merged[name] += qty
+
+    result = []
+    for name in order:
+        qty = merged[name]
+        result.append(f"{name} x{qty}" if qty > 1 else name)
+    return result
 
 
 def get_current_user(authorization: Optional[str] = Header(default=None)):
@@ -77,11 +116,23 @@ def ensure_course_equipment_requests_table(cur):
     )
 
 
-def get_used_item_counts(cur, target_date: date, start_time: str, end_time: str) -> dict:
+def get_used_item_counts(
+    cur,
+    target_date: date,
+    start_time: str,
+    end_time: str,
+    exclude_booking_id: Optional[int] = None,
+) -> dict:
     used_counts = {name: 0 for name in DEFAULT_ITEM_INVENTORY}
 
+    params = [target_date, end_time, start_time]
+    exclude_sql = ""
+    if exclude_booking_id is not None:
+        exclude_sql = "AND booking_id <> %s"
+        params.append(exclude_booking_id)
+
     cur.execute(
-        """
+        f"""
         SELECT borrowed_items
         FROM bookings
         WHERE booking_date = %s
@@ -89,13 +140,15 @@ def get_used_item_counts(cur, target_date: date, start_time: str, end_time: str)
           AND pickup_status <> 'returned'
           AND start_time < %s::time
           AND end_time > %s::time
+          {exclude_sql}
         """,
-        (target_date, end_time, start_time),
+        params,
     )
     for row in cur.fetchall():
-        for item in (row["borrowed_items"] or []):
-            if item in used_counts:
-                used_counts[item] += 1
+        for raw_item in (row["borrowed_items"] or []):
+            name, qty = parse_item_qty(raw_item)
+            if name in used_counts:
+                used_counts[name] += qty
 
     ensure_course_equipment_requests_table(cur)
     cur.execute(
@@ -111,9 +164,10 @@ def get_used_item_counts(cur, target_date: date, start_time: str, end_time: str)
         (target_date, end_time, start_time),
     )
     for row in cur.fetchall():
-        for item in (row["borrowed_items"] or []):
-            if item in used_counts:
-                used_counts[item] += 1
+        for raw_item in (row["borrowed_items"] or []):
+            name, qty = parse_item_qty(raw_item)
+            if name in used_counts:
+                used_counts[name] += qty
 
     return used_counts
 
@@ -253,6 +307,7 @@ def get_weekly_schedule(
                     b.room_id,
                     b.user_id,
                     u.full_name AS borrower_name,
+                    u.role AS borrower_role,
                     b.booking_date,
                     TO_CHAR(b.start_time, 'HH24:MI:SS') AS start_time,
                     TO_CHAR(b.end_time, 'HH24:MI:SS') AS end_time,
@@ -383,54 +438,26 @@ def get_booking_records(current_user: dict = Depends(get_current_user)):
 
 
 @router.post("", status_code=201)
+@router.post("/", status_code=201, include_in_schema=False)
 def create_booking(data: BookingCreate, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] == "admin":
+        raise HTTPException(status_code=403, detail="管理員帳號僅負責審核與領用管理，不需自行填寫預約申請")
     if data.start_time >= data.end_time:
-        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
-    if data.room_id is None and not data.borrowed_items:
+        raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
+
+    items = normalize_borrowed_items(data.borrowed_items)
+    if data.room_id is None and not items:
         raise HTTPException(status_code=400, detail="借物品時請至少選擇一項物品")
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL")
-
-            # 防連點與重複預約檢查
-            cur.execute(
-                """
-                SELECT booking_id, room_id, borrowed_items,
-                       TO_CHAR(start_time, 'HH24:MI') AS s,
-                       TO_CHAR(end_time, 'HH24:MI') AS e
-                FROM bookings
-                WHERE user_id = %s
-                  AND booking_date = %s
-                  AND review_status IN ('pending', 'approved')
-                  AND start_time < %s::time
-                  AND end_time > %s::time
-                FOR UPDATE
-                """,
-                (current_user["user_id"], data.booking_date, data.end_time, data.start_time),
-            )
-            for eb in cur.fetchall():
-                if eb["room_id"] == data.room_id and sorted(eb["borrowed_items"] or []) == sorted(data.borrowed_items or []):
-                    raise HTTPException(status_code=409, detail="請勿重複送出！您在此時段已有相同的預約申請。")
-                if data.room_id is not None and eb["room_id"] == data.room_id:
-                    raise HTTPException(status_code=409, detail=f"您於 {data.booking_date} {eb['s']}~{eb['e']} 已有該教室的預約申請，請勿重複送出！")
-
-            # 檢查勾選物品的庫存數量是否足夠
-            if data.borrowed_items:
-                used_counts = get_used_item_counts(cur, data.booking_date, data.start_time, data.end_time)
-                for req_item in data.borrowed_items:
-                    if req_item in DEFAULT_ITEM_INVENTORY:
-                        if used_counts[req_item] >= DEFAULT_ITEM_INVENTORY[req_item]:
-                            raise HTTPException(
-                                status_code=409,
-                                detail=f"庫存不足：「{req_item}」在該時段已全數借出！",
-                            )
-
             if data.room_id is not None:
-                cur.execute("SELECT is_active FROM rooms WHERE room_id = %s", (data.room_id,))
-                room = cur.fetchone()
-                if not room or not room["is_active"]:
-                    raise HTTPException(status_code=400, detail="該教室不存在或目前已停用")
+                cur.execute(
+                    "SELECT room_id FROM rooms WHERE room_id = %s AND is_active = TRUE",
+                    (data.room_id,),
+                )
+                if not cur.fetchone():
+                    raise HTTPException(status_code=404, detail="找不到指定的空間或該教室未開放")
 
                 check_time_conflict(
                     cur,
@@ -440,6 +467,28 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                     data.end_time,
                     own_teacher_id=current_user["user_id"],
                 )
+
+            if items:
+                used_counts = get_used_item_counts(
+                    cur,
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                )
+                for raw_item in items:
+                    req_name, req_qty = parse_item_qty(raw_item)
+                    if req_name in DEFAULT_ITEM_INVENTORY:
+                        remaining = max(0, DEFAULT_ITEM_INVENTORY[req_name] - used_counts[req_name])
+                        if remaining <= 0:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"無法借用：「{req_name}」在該時段剩餘數量為 0！",
+                            )
+                        if req_qty > remaining:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"庫存不足：「{req_name}」在該時段僅剩 {remaining} 個，無法借用 {req_qty} 個！",
+                            )
 
             cur.execute(
                 """
@@ -456,14 +505,121 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                     data.booking_date,
                     data.start_time,
                     data.end_time,
-                    data.borrowed_items or [],
+                    items,
                     data.purpose.strip(),
                 ),
             )
-            new_id = cur.fetchone()["booking_id"]
+            new_booking = cur.fetchone()
+        conn.commit()
+
+    return {
+        "message": "預約申請已送出！目前狀態為「待審核」，請等待管理員審核。",
+        "booking_id": new_booking["booking_id"],
+    }
+
+
+@router.put("/{booking_id}")
+def update_booking_time(
+    booking_id: int,
+    data: BookingTimeUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    
+    if data.start_time >= data.end_time:
+        raise HTTPException(status_code=400, detail="時間錯誤：結束時間必須晚於開始時間")
+
+    is_admin = current_user.get("role") == "admin"
+    user_id = current_user.get("user_id")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT booking_id, room_id, user_id, borrowed_items, review_status, pickup_status
+                FROM bookings
+                WHERE booking_id = %s
+                FOR UPDATE
+                """,
+                (booking_id,),
+            )
+            booking = cur.fetchone()
+            if not booking:
+                raise HTTPException(status_code=404, detail="找不到該筆預約紀錄")
+
+            if not is_admin and booking["user_id"] != user_id:
+                raise HTTPException(status_code=403, detail="權限不足：只能修改自己的預約借用內容")
+            if booking["pickup_status"] in ("picked_up", "returned"):
+                raise HTTPException(status_code=400, detail="無法修改：該筆預約物品已領用或已歸還，無法修改")
+            
+
+            target_items = (
+                normalize_borrowed_items(data.borrowed_items)
+                if data.borrowed_items is not None
+                else (booking["borrowed_items"] or [])
+            )
+            if booking["room_id"] is None and not target_items:
+                raise HTTPException(status_code=400, detail="借物品時請至少選擇一項物品")
+
+            # 檢查新時段教室是否衝堂
+            if booking["room_id"] is not None:
+                check_time_conflict(
+                    cur,
+                    booking["room_id"],
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                    exclude_booking_id=booking_id,
+                    own_teacher_id=booking["user_id"],
+                )
+
+            # 檢查新時段物品庫存是否足夠（排除本筆預約本身）
+            if target_items:
+                used_counts = get_used_item_counts(
+                    cur,
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                    exclude_booking_id=booking_id,
+                )
+                for raw_item in target_items:
+                    req_name, req_qty = parse_item_qty(raw_item)
+                    if req_name in DEFAULT_ITEM_INVENTORY:
+                        remaining = max(0, DEFAULT_ITEM_INVENTORY[req_name] - used_counts[req_name])
+                        if remaining <= 0:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"無法借用：「{req_name}」在修改後的時段已無庫存！",
+                            )
+                        if req_qty > remaining:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"庫存不足：「{req_name}」在修改後的時段僅剩 {remaining} 個，無法借用 {req_qty} 個！",
+                            )
+
+            next_review_status = booking["review_status"] if is_admin else "pending"
+            cur.execute(
+                """
+                UPDATE bookings
+                SET booking_date = %s,
+                    start_time = %s,
+                    end_time = %s,
+                    borrowed_items = %s,
+                    review_status = %s
+                WHERE booking_id = %s
+                """,
+                (
+                    data.booking_date,
+                    data.start_time,
+                    data.end_time,
+                    target_items,
+                    next_review_status,
+                    booking_id,
+                ),
+            )
             conn.commit()
 
-    return {"message": "預約申請已送出，請等待管理員審核", "booking_id": new_id}
+    msg = "修改成功：預約時段與借用物品已更新" if is_admin else "修改成功：預約內容已更新，請等待管理員重新審核"
+    return {"message": msg, "booking_id": booking_id}
 
 
 @router.put("/{booking_id}/review")
