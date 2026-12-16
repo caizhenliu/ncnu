@@ -111,7 +111,7 @@
 
     const menuHeading = document.createElement('p');
     menuHeading.className = 'module-menu-heading';
-    menuHeading.textContent = '模組清單';
+    menuHeading.textContent = '選單列表';
     panel.appendChild(menuHeading);
 
     const homeLink = document.createElement('a');
@@ -196,6 +196,23 @@
         announcementLink.setAttribute('aria-current', 'page');
     }
     panel.appendChild(announcementLink);
+
+    const accountManageLink = document.createElement('a');
+    accountManageLink.id = 'moduleAccountManageLink';
+    accountManageLink.className = 'module-menu-link';
+    accountManageLink.href = '/account';
+    accountManageLink.style.display = 'none';
+    const accountManageIcon = document.createElement('span');
+    accountManageIcon.className = 'module-menu-icon';
+    accountManageIcon.setAttribute('aria-hidden', 'true');
+    accountManageIcon.innerHTML = '<i class="ic ic-user ic-only"></i>';
+    const accountManageLabel = document.createElement('span');
+    accountManageLabel.textContent = '帳號管理';
+    accountManageLink.append(accountManageIcon, accountManageLabel);
+    if (window.location.pathname === '/account') {
+        accountManageLink.setAttribute('aria-current', 'page');
+    }
+    panel.appendChild(accountManageLink);
 
     const divider = document.createElement('div');
     divider.className = 'module-menu-divider';
@@ -336,6 +353,7 @@
         divider.style.display = display === 'flex' ? 'block' : 'none';
         annLabel.textContent = isAdmin ? '公告管理' : '公告欄';
         announcementLink.style.display = user ? 'flex' : 'none';
+        accountManageLink.style.display = (isStudent || isTeacher) ? 'flex' : 'none';
     }
     window.updateModuleNavigationState = updateAccountReviewLink;
     updateAccountReviewLink();

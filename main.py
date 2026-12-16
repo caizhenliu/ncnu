@@ -65,3 +65,10 @@ def serve_announcements_page():
         "announcements.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
     )
+
+@app.get("/account")
+def serve_account_page():
+    return FileResponse(
+        "account.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )

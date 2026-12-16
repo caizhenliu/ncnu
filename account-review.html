@@ -99,9 +99,99 @@
         }
 
         .account-item + .account-item { margin-top: 10px; }
-        .account-item h3 { margin: 0 0 6px; font-size: 1rem; }
+        .account-item h3 {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0 0 6px;
+            font-size: 1rem;
+        }
         .account-item p { margin: 0; color: #76675F; font-size: 0.9rem; }
-        .account-actions { display: flex; flex-shrink: 0; gap: 8px; }
+        .account-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 8px; }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            border: 1px solid currentColor;
+        }
+        .status-pill.approved { color: #3D6B45; background: #E2EEDF; border-color: #C4DBBF; }
+        .status-pill.rejected { color: #A8463C; background: #F7E4E0; border-color: #EBC7C0; }
+        .status-pill.pending { color: #8E5E1E; background: #F6EAD3; border-color: #E8D3AC; }
+
+        .account-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin: 12px 0 16px;
+        }
+        .account-filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .account-toolbar .account-filter-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            background: #FFFDF9;
+            color: #76675F;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: none;
+        }
+        .account-toolbar .account-filter-pill:hover {
+            background: #F4EFE2;
+            color: var(--text-dark);
+            box-shadow: none;
+            transform: none;
+        }
+        .account-toolbar .account-filter-pill.is-active {
+            background: var(--accent-pink-dark);
+            border-color: var(--accent-pink-dark);
+            color: #FFF;
+        }
+        .account-search-input {
+            width: min(260px, 100%);
+            padding: 8px 12px;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.9rem;
+            background: #FFFDF9;
+            color: var(--text-dark);
+        }
+        .reset-pw-form {
+            text-align: left;
+            margin-top: 12px;
+        }
+        .reset-pw-form label {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--text-dark);
+        }
+        .reset-pw-form input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.95rem;
+            background: #FFFDF9;
+            color: var(--text-dark);
+        }
 
         @media (max-width: 600px) {
             header { padding: 14px 18px; }
@@ -111,10 +201,10 @@
             .account-item { align-items: flex-start; flex-direction: column; }
         }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261215-menulogo1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/ui-dialog.js?v=20261216-1"></script>
-    <script src="/static/module-navigation.js?v=20261216-pw1" defer></script>
+    <script src="/static/module-navigation.js?v=20261216-acc2" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
     <link rel="stylesheet" href="/static/theme.css?v=20261216-merge4">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
@@ -130,16 +220,52 @@
     </header>
 
     <main id="accountReviewPage" hidden>
-        <section class="card" aria-labelledby="pageTitle">
+        <section id="pendingPanel" class="card" aria-labelledby="pageTitle">
             <h2 id="pageTitle"><i class="ic ic-user-check" aria-hidden="true"></i>待審核帳號申請</h2>
             <p id="pendingCount" aria-live="polite">正在載入申請…</p>
             <p id="pageMessage" role="status"></p>
             <div id="pendingUsersContainer" aria-live="polite"></div>
         </section>
+
+        <section id="historyPanel" class="card" aria-labelledby="historyTitle">
+            <h2 id="historyTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>審核紀錄與帳號管理</h2>
+            <p id="historyCount" aria-live="polite" style="margin:0 0 8px; color:#76675F;">正在載入帳號紀錄…</p>
+            <div class="account-toolbar">
+                <div class="account-filter-group" role="group" aria-label="篩選審核狀態">
+                    <button type="button" class="account-filter-pill is-active" data-status="all" onclick="setHistoryFilter('all')">全部</button>
+                    <button type="button" class="account-filter-pill" data-status="approved" onclick="setHistoryFilter('approved')">已通過</button>
+                    <button type="button" class="account-filter-pill" data-status="rejected" onclick="setHistoryFilter('rejected')">已退件</button>
+                </div>
+                <input id="historySearchInput" class="account-search-input" type="search" placeholder="搜尋姓名、帳號或 Email" oninput="renderHistoryUsers()">
+            </div>
+            <p id="historyMessage" role="status" style="min-height:1.4em; color:#B71C1C;"></p>
+            <div id="historyUsersContainer" aria-live="polite"></div>
+        </section>
     </main>
 
+    <div id="resetPasswordModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeResetPasswordModal()">
+        <section class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="resetPwTitle">
+            <h2 id="resetPwTitle">更改帳號密碼</h2>
+            <p id="resetPwSubtitle" class="ui-dialog-summary"></p>
+            <form class="reset-pw-form" onsubmit="submitResetPassword(event)">
+                <label for="resetPwInput">新密碼</label>
+                <input id="resetPwInput" type="password" placeholder="請輸入新密碼" required autocomplete="new-password">
+                <label for="resetPwConfirmInput" style="margin-top:12px;">確認新密碼</label>
+                <input id="resetPwConfirmInput" type="password" placeholder="請再次輸入新密碼" required autocomplete="new-password">
+                <div class="ui-dialog-actions">
+                    <button type="button" class="btn-secondary" onclick="closeResetPasswordModal()">取消</button>
+                    <button type="submit" id="resetPwSubmitBtn">儲存密碼</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <script src="/static/subtabs.js?v=20261213-icons1"></script>
     <script>
         const API_BASE = '/api';
+        let allUsers = [];
+        let historyFilter = 'all';
+        let resetPasswordTargetUser = null;
 
         function getCurrentUser() {
             try {
@@ -166,6 +292,26 @@
             }
         }
 
+        function formatRole(role) {
+            if (role === 'admin') return '系統管理員';
+            if (role === 'teacher') return '授課老師';
+            return '學生';
+        }
+
+        function formatDateTime(value) {
+            if (!value) return '';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            return date.toLocaleString('zh-TW', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            });
+        }
+
         function renderPendingUsers(pendingUsers) {
             const container = document.getElementById('pendingUsersContainer');
             const count = document.getElementById('pendingCount');
@@ -188,8 +334,8 @@
                 const name = document.createElement('h3');
                 name.textContent = `${user.full_name} (${user.username})`;
                 const description = document.createElement('p');
-                const role = user.role === 'teacher' ? '授課老師' : '學生';
-                description.textContent = `身分：${role} ｜ ${user.email}`;
+                const deptText = user.department ? `（${user.department}）` : '';
+                description.textContent = `身分：${formatRole(user.role)}${deptText} ｜ ${user.email}`;
                 details.append(name, description);
 
                 const actions = document.createElement('div');
@@ -214,25 +360,114 @@
             }
         }
 
-        async function loadPendingUsers() {
+        function setHistoryFilter(status) {
+            historyFilter = status;
+            document.querySelectorAll('.account-filter-pill').forEach(btn => {
+                btn.classList.toggle('is-active', btn.dataset.status === status);
+            });
+            renderHistoryUsers();
+        }
+
+        function renderHistoryUsers() {
+            const container = document.getElementById('historyUsersContainer');
+            const count = document.getElementById('historyCount');
+            const keyword = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+            container.replaceChildren();
+
+            const reviewedUsers = allUsers.filter(u => u.account_status !== 'pending');
+            const approvedCount = reviewedUsers.filter(u => u.account_status === 'approved').length;
+            const rejectedCount = reviewedUsers.filter(u => u.account_status === 'rejected').length;
+            count.textContent = `共 ${reviewedUsers.length} 筆歷史帳號（已通過 ${approvedCount} 筆、已退件 ${rejectedCount} 筆）`;
+
+            const filtered = reviewedUsers.filter(u => {
+                if (historyFilter !== 'all' && u.account_status !== historyFilter) return false;
+                if (!keyword) return true;
+                return (
+                    (u.full_name || '').toLowerCase().includes(keyword) ||
+                    (u.username || '').toLowerCase().includes(keyword) ||
+                    (u.email || '').toLowerCase().includes(keyword)
+                );
+            });
+
+            if (filtered.length === 0) {
+                const emptyMessage = document.createElement('p');
+                emptyMessage.className = 'empty-message';
+                emptyMessage.textContent = '找不到符合條件的帳號紀錄。';
+                container.appendChild(emptyMessage);
+                return;
+            }
+
+            const me = getCurrentUser();
+            for (const user of filtered) {
+                const item = document.createElement('article');
+                item.className = 'account-item';
+
+                const details = document.createElement('div');
+                const name = document.createElement('h3');
+                name.append(document.createTextNode(`${user.full_name} (${user.username})`));
+                const pill = document.createElement('span');
+                const isApproved = user.account_status === 'approved';
+                pill.className = `status-pill ${isApproved ? 'approved' : 'rejected'}`;
+                pill.textContent = isApproved ? '已通過' : '已退件';
+                name.appendChild(pill);
+
+                const description = document.createElement('p');
+                const deptText = user.department ? `（${user.department}）` : '';
+                const createdText = formatDateTime(user.created_at);
+                description.textContent = `身分：${formatRole(user.role)}${deptText} ｜ ${user.email}${createdText ? ` ｜ 建立於 ${createdText}` : ''}`;
+                details.append(name, description);
+
+                const actions = document.createElement('div');
+                actions.className = 'account-actions';
+
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.className = 'btn-edit';
+                resetBtn.textContent = '更改密碼';
+                resetBtn.addEventListener('click', () => openResetPasswordModal(user));
+                actions.appendChild(resetBtn);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = 'btn-danger';
+                deleteBtn.textContent = '刪除帳號';
+                if (me && user.user_id === me.user_id) {
+                    deleteBtn.disabled = true;
+                    deleteBtn.title = '不可刪除目前登入的管理員帳號';
+                } else {
+                    deleteBtn.addEventListener('click', () => deleteUserAccount(user, actions));
+                }
+                actions.appendChild(deleteBtn);
+
+                item.append(details, actions);
+                container.appendChild(item);
+            }
+        }
+
+        async function loadAllUsers() {
             const count = document.getElementById('pendingCount');
             const message = document.getElementById('pageMessage');
+            const historyMessage = document.getElementById('historyMessage');
             count.textContent = '正在載入申請…';
             message.textContent = '';
+            historyMessage.textContent = '';
 
             try {
-                const response = await fetch(`${API_BASE}/auth/pending-users`, {
+                const response = await fetch(`${API_BASE}/auth/users`, {
                     headers: getAuthHeaders()
                 });
                 if (!response.ok) throw new Error(await getErrorMessage(response));
-                const pendingUsers = await response.json();
-                if (!Array.isArray(pendingUsers)) {
-                    throw new Error('申請資料格式不正確。');
+                const users = await response.json();
+                if (!Array.isArray(users)) {
+                    throw new Error('帳號資料格式不正確。');
                 }
-                renderPendingUsers(pendingUsers);
+                allUsers = users;
+                renderPendingUsers(allUsers.filter(u => u.account_status === 'pending'));
+                renderHistoryUsers();
             } catch (error) {
                 count.textContent = '';
-                message.textContent = `讀取待審核帳號失敗：${error.message}`;
+                message.textContent = `讀取帳號資料失敗：${error.message}`;
+                historyMessage.textContent = `讀取帳號資料失敗：${error.message}`;
             }
         }
 
@@ -250,12 +485,96 @@
                 });
                 if (!response.ok) throw new Error(await getErrorMessage(response));
                 await response.json();
-                await loadPendingUsers();
+                await loadAllUsers();
             } catch (error) {
                 message.textContent = `更新帳號審核狀態失敗：${error.message}`;
                 buttons.forEach(button => { button.disabled = false; });
             }
         }
+
+        function openResetPasswordModal(user) {
+            resetPasswordTargetUser = user;
+            document.getElementById('resetPwSubtitle').textContent =
+                `正在變更「${user.full_name} (${user.username})」的登入密碼`;
+            const input = document.getElementById('resetPwInput');
+            const confirmInput = document.getElementById('resetPwConfirmInput');
+            input.value = '';
+            confirmInput.value = '';
+            const modal = document.getElementById('resetPasswordModal');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            input.focus();
+        }
+
+        function closeResetPasswordModal() {
+            const modal = document.getElementById('resetPasswordModal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            resetPasswordTargetUser = null;
+        }
+
+        async function submitResetPassword(event) {
+            event.preventDefault();
+            if (!resetPasswordTargetUser) return;
+            const newPassword = document.getElementById('resetPwInput').value.trim();
+            const confirmPassword = document.getElementById('resetPwConfirmInput').value.trim();
+            if (!newPassword) {
+                alert('新密碼不可為空');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                alert('兩次輸入的新密碼不一致');
+                return;
+            }
+            const submitBtn = document.getElementById('resetPwSubmitBtn');
+            submitBtn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/auth/users/${resetPasswordTargetUser.user_id}/password`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({ new_password: newPassword })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const res = await response.json();
+                closeResetPasswordModal();
+                alert(res.message || '密碼已更新');
+            } catch (error) {
+                alert(`更改密碼失敗：${error.message}`);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function deleteUserAccount(user, actions) {
+            const confirmed = await showUiConfirm(
+                `確定要刪除帳號「${user.full_name} (${user.username})」嗎？刪除後將無法復原。`,
+                { title: '確認刪除帳號', confirmText: '確認刪除', danger: true }
+            );
+            if (!confirmed) return;
+
+            const buttons = actions.querySelectorAll('button');
+            buttons.forEach(button => { button.disabled = true; });
+            try {
+                const response = await fetch(`${API_BASE}/auth/users/${user.user_id}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const res = await response.json();
+                await loadAllUsers();
+                alert(res.message || '帳號已刪除');
+            } catch (error) {
+                alert(`刪除帳號失敗：${error.message}`);
+                buttons.forEach(button => { button.disabled = false; });
+            }
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('resetPasswordModal');
+                if (modal?.classList.contains('is-open')) closeResetPasswordModal();
+            }
+        });
 
         async function handleLogout() {
             const token = localStorage.getItem('se_token');
@@ -283,8 +602,18 @@
         } else {
             document.getElementById('currentUserDisplay').textContent =
                 `您好，${currentUser.full_name}`;
-            document.getElementById('accountReviewPage').hidden = false;
-            loadPendingUsers();
+            const page = document.getElementById('accountReviewPage');
+            page.hidden = false;
+            if (window.SubTabs) {
+                SubTabs.create(page, [
+                    { id: 'pending', icon: 'user-check', label: '待審核帳號申請', panels: [document.getElementById('pendingPanel')] },
+                    { id: 'history', icon: 'clipboard', label: '審核紀錄與帳號管理', panels: [document.getElementById('historyPanel')] }
+                ], {
+                    key: 'account-review-tabs',
+                    label: '帳號審核與管理分頁'
+                });
+            }
+            loadAllUsers();
         }
     </script>
 </body>
