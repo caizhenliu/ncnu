@@ -705,9 +705,9 @@
     const isAdmin = () => getUser()?.role === 'admin';
 
     async function api(path, options = {}) {
-        const user = getUser();
+        const token = localStorage.getItem('se_token');
         const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-        if (user) headers['X-User-Id'] = user.user_id;
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch(API + path, { ...options, headers });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || '伺服器錯誤');

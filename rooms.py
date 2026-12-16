@@ -4,9 +4,10 @@
 - 管理員：新增、修改、刪除教室資料
 """
 from typing import Optional
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from database import get_db_connection
+from router import require_admin
 
 router = APIRouter(prefix="/api/rooms", tags=["Rooms 管院空間查詢模組"])
 
@@ -38,21 +39,6 @@ class RoomUpdate(BaseModel):
     map_x: Optional[float] = Field(None, ge=0, le=100)
     map_y: Optional[float] = Field(None, ge=0, le=100)
     is_active: Optional[bool] = None
-
-
-def require_admin(user_id: Optional[int]):
-    """確認呼叫者是已審核通過的管理員（前端以 X-User-Id 標頭帶入登入者 ID）"""
-    if user_id is None:
-        raise HTTPException(status_code=401, detail="請先以管理員帳號登入")
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT role, account_status FROM users WHERE user_id = %s",
-                (user_id,),
-            )
-            user = cur.fetchone()
-    if not user or user["role"] != "admin" or user["account_status"] != "approved":
-        raise HTTPException(status_code=403, detail="只有管理員可以增刪修改教室資料")
 
 
 # ---------- 公開查詢（不須登入） ----------
@@ -107,8 +93,7 @@ def get_room(room_id: int):
 # ---------- 管理員專用 ----------
 
 @router.post("", status_code=201)
-def create_room(data: RoomBase, x_user_id: Optional[int] = Header(None)):
-    require_admin(x_user_id)
+def create_room(data: RoomBase, admin: dict = Depends(require_admin)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM rooms WHERE room_code = %s", (data.room_code,))
@@ -130,8 +115,7 @@ def create_room(data: RoomBase, x_user_id: Optional[int] = Header(None)):
 
 
 @router.put("/{room_id}")
-def update_room(room_id: int, data: RoomUpdate, x_user_id: Optional[int] = Header(None)):
-    require_admin(x_user_id)
+def update_room(room_id: int, data: RoomUpdate, admin: dict = Depends(require_admin)):
     fields = data.model_dump(exclude_unset=True)
     if not fields:
         raise HTTPException(status_code=400, detail="沒有要更新的欄位")
@@ -158,8 +142,7 @@ def update_room(room_id: int, data: RoomUpdate, x_user_id: Optional[int] = Heade
 
 
 @router.delete("/{room_id}")
-def delete_room(room_id: int, x_user_id: Optional[int] = Header(None)):
-    require_admin(x_user_id)
+def delete_room(room_id: int, admin: dict = Depends(require_admin)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             # 其他模組（排課、借用）還有引用時，不直接刪除，避免破壞別人的資料

@@ -320,6 +320,39 @@ def ensure_assigned_schedule_available(
                 f"（{_format_conflict_time(room_conflict['start_time'])}–{_format_conflict_time(room_conflict['end_time'])}）時段重疊"
             )
 
+        cur.execute(
+            """
+            SELECT b.booking_date,
+                   TO_CHAR(b.start_time, 'HH24:MI') AS start_time,
+                   TO_CHAR(b.end_time, 'HH24:MI') AS end_time,
+                   u.full_name AS borrower_name
+            FROM bookings b
+            LEFT JOIN users u ON u.user_id = b.user_id
+            WHERE b.room_id = %s
+              AND b.review_status = 'approved'
+              AND EXTRACT(ISODOW FROM b.booking_date)::int = %s
+              AND b.booking_date BETWEEN CAST(%s AS DATE) AND CAST(%s AS DATE)
+              AND b.start_time < CAST(%s AS TIME)
+              AND b.end_time > CAST(%s AS TIME)
+            ORDER BY b.booking_date ASC, b.start_time ASC
+            """,
+            (room_id, day_of_week, start_date, end_date, end_time, start_time),
+        )
+        course_start_dt = date.fromisoformat(str(start_date)[:10])
+        for b_row in cur.fetchall():
+            if week_parity in ("odd", "even"):
+                week_num = ((b_row["booking_date"] - course_start_dt).days // 7) + 1
+                if week_parity == "odd" and week_num % 2 != 1:
+                    continue
+                if week_parity == "even" and week_num % 2 != 0:
+                    continue
+            borrower = (b_row.get("borrower_name") or "").strip() or "使用者"
+            conflict_reasons.append(
+                f"教室於 {b_row['booking_date']} {b_row['start_time']}–{b_row['end_time']} "
+                f"已有「{borrower}」核准借用"
+            )
+            break
+
     if conflict_reasons:
         raise HTTPException(
             status_code=409,

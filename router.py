@@ -129,7 +129,7 @@ def register(data: RegisterRequest):
     return new_user
 
 @router.get("/pending-users")
-def get_pending_users():
+def get_pending_users(admin: dict = Depends(require_admin)):
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             ensure_user_department_column(cur)
@@ -144,7 +144,7 @@ def get_pending_users():
             return cur.fetchall()
 
 @router.put("/users/{user_id}/review")
-def review_user(user_id: int, data: ReviewUserRequest):
+def review_user(user_id: int, data: ReviewUserRequest, admin: dict = Depends(require_admin)):
     if data.account_status not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="審核狀態無效")
 
