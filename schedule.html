@@ -789,6 +789,10 @@
             color: #4D7A58;
             background: rgba(77, 122, 88, 0.08);
         }
+        .student-home-tag.borrowed {
+            color: #B45309;
+            background: rgba(180, 83, 9, 0.10);
+        }
         .student-home-news {
             list-style: none;
             margin: 10px 0 0;
@@ -2127,6 +2131,7 @@
     let dbAllAssignedCourses = [];
     let dbStudentPersonalCourses = [];
     let dbTemporaryRoomBookings = [];
+    let dbStudentTodayBorrowedRooms = [];
     let calendarInstance = null;
     let selectedCalendarEventElement = null;
     let activeScheduleFilter = null;
@@ -3118,10 +3123,17 @@
             .sort((a, b) => a.start_time.localeCompare(b.start_time));
 
         const busyRoomIdsNow = new Set();
-        const rows = [];
+        const borrowedToday = Array.isArray(dbStudentTodayBorrowedRooms) ? dbStudentTodayBorrowedRooms : [];
+        for (const booking of borrowedToday) {
+            if (booking && booking.room_id != null) {
+                busyRoomIdsNow.add(booking.room_id);
+            }
+        }
+        const activeRows = [];
+        const upcomingRows = [];
 
         if (!studentShowOnlyFreeRooms) {
-            if (subtitleEl) subtitleEl.textContent = '即時顯示今日排課與目前空堂教室';
+            if (subtitleEl) subtitleEl.textContent = '即時顯示今日排課、借出與目前空堂教室';
             for (const course of assignedToday) {
                 const startMin = toMinutes(course.start_time);
                 const endMin = toMinutes(course.end_time);
@@ -3130,13 +3142,31 @@
                 if (endMin < nowMinutes) continue;
                 const room = roomById.get(course.room_id);
                 const roomCode = room ? room.room_code : `教室 #${course.room_id}`;
-                rows.push({
+                const row = {
                     roomId: course.room_id,
                     time: `${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}`,
-                    roomLabel: roomCode,
-                    sub: course.course_name || '已排課',
+                    roomLabel: escapeHtml(roomCode),
+                    sub: escapeHtml(course.course_name || '已排課'),
                     tagClass: isNow ? 'busy' : 'upcoming',
                     tagText: isNow ? '上課中' : '今日排課'
+                };
+                if (isNow) {
+                    activeRows.push(row);
+                } else {
+                    upcomingRows.push(row);
+                }
+            }
+            for (const booking of borrowedToday) {
+                const room = roomById.get(booking.room_id);
+                const roomCode = booking.room_code || (room ? room.room_code : `教室 #${booking.room_id}`);
+                const timeRange = `${String(booking.start_time || '').slice(0, 5)}–${String(booking.end_time || '').slice(0, 5)}`;
+                activeRows.push({
+                    roomId: booking.room_id,
+                    time: timeRange,
+                    roomLabel: escapeHtml(roomCode),
+                    sub: booking.purpose ? `借用：${escapeHtml(booking.purpose)}` : '空間借用中',
+                    tagClass: 'borrowed',
+                    tagText: '借出中'
                 });
             }
         } else {
@@ -3149,6 +3179,8 @@
                 }
             }
         }
+
+        const rows = [...activeRows, ...upcomingRows];
 
         const freeRooms = (dbScheduleRooms || []).filter(room => !busyRoomIdsNow.has(room.room_id));
         const maxRows = studentShowOnlyFreeRooms ? 6 : 5;
@@ -3923,9 +3955,11 @@
             } catch (_) {
                 dbStudentPersonalCourses = [];
             }
+            await loadStudentTodayBorrowedRooms(user);
         } else {
             dbAllAssignedCourses = [];
             dbStudentPersonalCourses = [];
+            dbStudentTodayBorrowedRooms = [];
         }
         await loadHomeAnnouncements(user);
         renderCourseList(dbCourses, user);
@@ -3935,6 +3969,23 @@
         if (user.role === 'admin') {
             await refreshAdminNotifications();
             renderAdminHome(user);
+        }
+    }
+
+    async function loadStudentTodayBorrowedRooms(user) {
+        dbStudentTodayBorrowedRooms = [];
+        if (!user || user.role !== 'student') return;
+        try {
+            const response = await fetch(`${API_BASE}/bookings/today-borrowed-rooms`, {
+                headers: getScheduleAuthHeaders(),
+                cache: 'no-store'
+            });
+            if (response.ok) {
+                const data = await response.json();
+                dbStudentTodayBorrowedRooms = Array.isArray(data) ? data : [];
+            }
+        } catch (_) {
+            dbStudentTodayBorrowedRooms = [];
         }
     }
 

@@ -480,6 +480,38 @@ def get_booking_records(current_user: dict = Depends(get_current_user)):
             return records + course_records
 
 
+@router.get("/today-borrowed-rooms")
+def get_today_borrowed_rooms(current_user: dict = Depends(get_current_user)):
+    """取得今日目前「借出中」（已核准且已領用未歸還）的教室清單，供首頁顯示"""
+    today = now_taiwan().date()
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    b.booking_id,
+                    b.room_id,
+                    r.room_code,
+                    r.room_name,
+                    TO_CHAR(b.booking_date, 'YYYY-MM-DD') AS booking_date,
+                    TO_CHAR(b.start_time, 'HH24:MI') AS start_time,
+                    TO_CHAR(b.end_time, 'HH24:MI') AS end_time,
+                    b.purpose,
+                    b.review_status,
+                    b.pickup_status
+                FROM bookings b
+                JOIN rooms r ON b.room_id = r.room_id
+                WHERE b.room_id IS NOT NULL
+                  AND b.review_status = 'approved'
+                  AND b.pickup_status = 'picked_up'
+                  AND b.booking_date = %s
+                ORDER BY b.start_time ASC, b.booking_id ASC
+                """,
+                (today,),
+            )
+            return cur.fetchall()
+
+
 @router.post("", status_code=201)
 @router.post("/", status_code=201, include_in_schema=False)
 def create_booking(data: BookingCreate, current_user: dict = Depends(get_current_user)):
