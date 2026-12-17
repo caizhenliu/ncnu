@@ -16,21 +16,27 @@ def now_taiwan() -> datetime:
     """取得台灣時區 (UTC+8) 的無時區 naive datetime，確保寫入 TIMESTAMP 欄位時為台灣本地時間"""
     return datetime.now(TAIWAN_TZ).replace(tzinfo=None)
 
+from datetime import timedelta
+
 def validate_not_past_datetime(booking_date: date, start_time_str: str):
-    """禁止預約過去的日期，以及當天已經過去的開始時間（以台灣時區 UTC+8 為準）"""
+    """禁止預約過去的日期，以及距離現在不足 30 分鐘的時段（台灣時區 UTC+8）"""
     tw_now = now_taiwan()
     today = tw_now.date()
     if booking_date < today:
         raise HTTPException(status_code=400, detail="時間錯誤：無法預約過去的日期！")
-    if booking_date == today:
-        hh_mm = start_time_str.strip()[:5]
-        current_hh_mm = tw_now.strftime("%H:%M")
-        if hh_mm <= current_hh_mm:
-            raise HTTPException(
-                status_code=400,
-                detail=f"時間錯誤：現在已是 {current_hh_mm}，無法預約今天 {hh_mm} 的過去時段！",
-            )
 
+    hh_mm = start_time_str.strip()[:5]
+    start_dt = datetime.strptime(f"{booking_date} {hh_mm}", "%Y-%m-%d %H:%M")
+    # 讓 start_dt 帶上與 tw_now 相同的時區資訊（若 tw_now 是 naive 則直接比較）
+    if tw_now.tzinfo is not None:
+        start_dt = start_dt.replace(tzinfo=tw_now.tzinfo)
+
+    min_allowed_dt = tw_now + timedelta(minutes=30)
+    if start_dt < min_allowed_dt:
+        raise HTTPException(
+            status_code=400,
+            detail=f"時間錯誤：須至少提前 30 分鐘預約（目前最早可預約 {min_allowed_dt.strftime('%Y-%m-%d %H:%M')} 之後的時段）！",
+        )
 
 DEFAULT_ITEM_INVENTORY = {
     "鑰匙": 5,

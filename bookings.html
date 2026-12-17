@@ -827,13 +827,12 @@
                     <div class="filter-tab" onclick="setRecordFilter('approved', this)">已通過</div>
                     <div class="filter-tab" onclick="setRecordFilter('picked_up', this)">借出中</div>
                     <div class="filter-tab" onclick="setRecordFilter('returned', this)">已歸還</div>
-                    <div class="filter-tab" onclick="setRecordFilter('cancelled', this)">已取消</div>
                 </div>
             </h2>
             <div class="record-search-bar">
                 <input type="text"
                        id="recordKeywordInput"
-                       placeholder="搜尋教室、申請人、物品或借用事由..."
+                       placeholder="🔍 搜尋教室、申請人、物品或借用事由..."
                        oninput="renderRecords()">
                 <input type="date"
                        id="recordDateInput"
@@ -983,9 +982,12 @@
         return `${y}-${m}-${day}`;
     }
 
-    function getCurrentHHMM() {
-        const now = new Date();
-        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    function getMinAllowedHHMM(bufferMinutes = 30) {
+        const minDate = new Date(Date.now() + bufferMinutes * 60 * 1000);
+        return {
+            dateStr: formatDate(minDate),
+            hhmm: `${String(minDate.getHours()).padStart(2, '0')}:${String(minDate.getMinutes()).padStart(2, '0')}`
+        };
     }
 
     function updateAvailableTimeSlots(dateInputId, startSelectId, endSelectId) {
@@ -994,14 +996,24 @@
         const endSel = document.getElementById(endSelectId);
         if (!startSel || !endSel) return;
 
-        const todayStr = formatDate(new Date());
-        const isToday = dateVal === todayStr;
-        const nowHHMM = getCurrentHHMM();
+        // 以「現在時間 + 30 分鐘」作為最早可借用門檻
+        const minAllowed = getMinAllowedHHMM(30);
 
         Array.from(startSel.options).forEach(opt => {
-            opt.disabled = isToday && opt.value <= nowHHMM;
+            if (!dateVal) {
+                opt.disabled = false;
+                return;
+            }
+            if (dateVal < minAllowed.dateStr) {
+                opt.disabled = true;
+            } else if (dateVal === minAllowed.dateStr) {
+                opt.disabled = opt.value < minAllowed.hhmm;
+            } else {
+                opt.disabled = false;
+            }
         });
 
+        // 若目前選中的開始時間已被禁用，自動跳到下一個合法時段
         if (startSel.selectedOptions[0]?.disabled) {
             const firstValid = Array.from(startSel.options).find(opt => !opt.disabled);
             if (firstValid) {
@@ -1009,9 +1021,10 @@
             }
         }
 
+        // 同步更新結束時間：必須晚於開始時間
         const selectedStart = startSel.value;
         Array.from(endSel.options).forEach(opt => {
-            opt.disabled = opt.value <= selectedStart || (isToday && opt.value <= nowHHMM);
+            opt.disabled = opt.value <= selectedStart;
         });
         if (endSel.selectedOptions[0]?.disabled) {
             const firstValidEnd = Array.from(endSel.options).find(opt => !opt.disabled);
@@ -1166,7 +1179,7 @@
             localStorage.setItem('se_user', JSON.stringify(data.user));
             localStorage.setItem('se_token', data.token);
             e.target.reset();
-            window.location.href = '/';
+            checkAuth();
         } catch {
             showNotice('無法連線至後端伺服器', '連線錯誤');
         }
@@ -1318,7 +1331,7 @@
         if (editDateEl) editDateEl.min = todayStr;
 
         updateAvailableTimeSlots('bDate', 'bStart', 'bEnd');
-        // 若今天所有時段都已超過 21:30，自動預設為明天
+        // 若今天所有時段都已超過「現在 + 30 分鐘」，自動預設為明天
         if (Array.from(document.getElementById('bStart').options).every(opt => opt.disabled)) {
             const tomorrow = new Date(now);
             tomorrow.setDate(tomorrow.getDate() + 1);
@@ -1340,13 +1353,6 @@
             ).join('');
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
-
-            const urlParams = new URLSearchParams(window.location.search);
-            const preselectRoomId = urlParams.get('room') || urlParams.get('room_id');
-            if (preselectRoomId && rooms.some(r => String(r.room_id) === String(preselectRoomId))) {
-                document.getElementById('bRoomId').value = String(preselectRoomId);
-                document.getElementById('calRoomSelect').value = String(preselectRoomId);
-            }
 
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
@@ -2011,7 +2017,6 @@
             if (currentFilter === 'approved' && r.review_status !== 'approved') return false;
             if (currentFilter === 'picked_up' && r.pickup_status !== 'picked_up') return false;
             if (currentFilter === 'returned' && r.pickup_status !== 'returned') return false;
-            if (currentFilter === 'cancelled' && r.review_status !== 'cancelled') return false;
 
             if (targetDate && r.booking_date !== targetDate) return false;
 
@@ -2056,35 +2061,29 @@
 
         list.innerHTML = filtered.map(r => {
             const typeBadge = r.booking_type === 'course_item'
-                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">固定課程物品</span>'
+                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">🎓 固定課程物品</span>'
                 : '';
 
             const reviewBadge = r.review_status === 'approved'
-                ? '<span class="tag tag-approved">已通過</span>'
+                ? '<span class="tag tag-approved">✔ 已通過</span>'
                 : r.review_status === 'rejected'
-                ? '<span class="tag tag-rejected">已退件</span>'
-                : r.review_status === 'cancelled'
-                ? '<span class="tag" style="background:#ECEFF1;color:#546E7A;">已取消</span>'
-                : '<span class="tag tag-pending">待審核</span>';
+                ? '<span class="tag tag-rejected">✖ 已退件</span>'
+                : '<span class="tag tag-pending">⏳ 待審核</span>';
 
             let pickupBadge = '';
             if (r.review_status === 'approved') {
                 if (r.pickup_status === 'picked_up') {
-                    pickupBadge = `<span class="tag tag-picked">借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
+                    pickupBadge = `<span class="tag tag-picked">🔑 借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
                 } else if (r.pickup_status === 'returned') {
-                    pickupBadge = `<span class="tag tag-returned">已歸還（${escapeHtml(r.returned_at)}）</span>`;
+                    pickupBadge = `<span class="tag tag-returned">✅ 已歸還（${escapeHtml(r.returned_at)}）</span>`;
                 } else {
                     pickupBadge = '<span class="tag" style="background:#EEE;color:#555;">尚未領用鑰匙/物品</span>';
                 }
             }
 
-            const canDelete = !isAdmin && r.review_status !== 'cancelled' && r.review_status !== 'rejected' && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
-            const canEdit = canDelete && r.review_status === 'pending' && r.booking_type !== 'course_item';
-            const editBtnHtml = canEdit
-                ? `<button type="button" class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;background:#FB8C00;color:#fff;border-color:#FB8C00;" onclick="openEditBookingFromRecord(${r.booking_id}, '${r.booking_type || 'space'}')">修改預約</button>`
-                : '';
+            const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
             const deleteBtnHtml = canDelete
-                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">取消預約</button>`
+                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">🗑 取消預約</button>`
                 : '';
 
             const itemsStr = (r.borrowed_items && r.borrowed_items.length)
@@ -2104,13 +2103,13 @@
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">領用管理：</span>
-                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">註記借出（領用鑰匙/物品）</button>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">🔑 註記借出（領用鑰匙/物品）</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
-                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">確認註記歸還</button>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">✅ 確認註記歸還</button>
                         </div>`;
                 }
             }
@@ -2119,47 +2118,24 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            ${r.room_id ? `${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '借物品 ｜ '}${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}
                             ${reviewBadge}
                             ${pickupBadge}
-                            ${editBtnHtml}
                             ${deleteBtnHtml}
                         </div>
                     </div>
                     <div class="record-meta">
-                        <div>申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 事由：${escapeHtml(r.purpose)}</div>
-                        <div>借用物品：<strong>${itemsStr}</strong></div>
-                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
+                        <div>👤 申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 📝 事由：${escapeHtml(r.purpose)}</div>
+                        <div>🎒 借用物品：<strong>${itemsStr}</strong></div>
+                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">💬 審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
                     </div>
                     ${adminControls}
                 </div>
             `;
         }).join('');
-    }
-
-    function openEditBookingFromRecord(bookingId, bookingType = 'space') {
-        const record = allRecords.find(r =>
-            Number(r.booking_id) === Number(bookingId) &&
-            (r.booking_type || 'space') === bookingType
-        );
-        if (!record) return;
-        openBookingDetailModal({
-            bookingId: record.booking_id,
-            userId: record.user_id,
-            borrowerName: record.borrower_name,
-            borrowerRole: record.borrower_role || getUser()?.role || 'student',
-            bookingDate: record.booking_date,
-            startTime: String(record.start_time || '').slice(0, 5),
-            endTime: String(record.end_time || '').slice(0, 5),
-            borrowedItems: record.borrowed_items || [],
-            purpose: record.purpose || '',
-            reviewStatus: record.review_status,
-            pickupStatus: record.pickup_status || 'not_picked',
-            bookingType: record.booking_type || 'space'
-        });
     }
 
     async function deleteBooking(id, type = 'space') {
