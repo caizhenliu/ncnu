@@ -27,6 +27,14 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 
+class CreateAdminRequest(BaseModel):
+    username: str
+    password: str
+    confirm_password: Optional[str] = None
+    full_name: str
+    email: str
+
+
 class UpdateProfileRequest(BaseModel):
     username: str
 
@@ -293,6 +301,51 @@ def admin_delete_user(
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到該使用者")
     return {"message": f"已刪除帳號「{deleted['full_name']} ({deleted['username']})」"}
+
+
+@router.post("/admins", status_code=201)
+def create_admin(
+    data: CreateAdminRequest,
+    admin: dict = Depends(require_admin),
+):
+    username = (data.username or "").strip()
+    full_name = (data.full_name or "").strip()
+    email = (data.email or "").strip()
+    password = (data.password or "").strip()
+    confirm_password = data.confirm_password.strip() if data.confirm_password is not None else None
+
+    if not username or not full_name or not email:
+        raise HTTPException(status_code=400, detail="帳號、姓名與 Email 皆不可為空")
+    if not password:
+        raise HTTPException(status_code=400, detail="密碼不可為空")
+    if confirm_password is not None and password != confirm_password:
+        raise HTTPException(status_code=400, detail="兩次輸入的密碼不一致")
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            ensure_user_department_column(cur)
+            cur.execute(
+                "SELECT user_id FROM users WHERE username = %s OR email = %s",
+                (username, email),
+            )
+            if cur.fetchone():
+                raise HTTPException(status_code=400, detail="此帳號或 Email 已被註冊！")
+
+            cur.execute(
+                """
+                INSERT INTO users (username, password_hash, full_name, email, role, department, account_status)
+                VALUES (%s, %s, %s, %s, 'admin', NULL, 'approved')
+                RETURNING user_id, username, full_name, email, role, department, account_status, created_at
+                """,
+                (username, password, full_name, email),
+            )
+            new_admin = cur.fetchone()
+            conn.commit()
+
+    return {
+        "message": f"已新增管理員「{new_admin['full_name']} ({new_admin['username']})」",
+        "user": new_admin,
+    }
 
 
 @router.get("/me")

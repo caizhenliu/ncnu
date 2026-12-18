@@ -474,13 +474,13 @@
         .equip-tag small { color: var(--text-soft); font-weight: normal; }
         .hidden { display: none !important; }
     </style>
-    <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
+    <link rel="stylesheet" href="/static/module-navigation.css?v=20261218-nav1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <script src="/static/module-navigation.js?v=20261218-btn1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge5">
+    <link rel="stylesheet" href="/static/theme.css?v=20261218-btn2">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -489,7 +489,7 @@
     <h1><img src="/static/467263702.png" alt="國立暨南國際大學 管理學院" class="header-brand-logo"></h1>
     <div class="user-bar">
         <span id="userInfo" class="hidden" style="display:inline-flex; align-items:center; gap:10px;"></span>
-        <button id="btnLogin" class="btn-secondary" onclick="window.location.href='/'">登入</button>
+        <button id="btnLogin" class="btn-secondary" onclick="window.location.href='/?login=1'">登入</button>
         <button id="btnLogout" class="btn-secondary hidden" onclick="logout()">登出</button>
     </div>
 </header>
@@ -655,12 +655,13 @@
 
 <script>
     const API = '/api';
-    // 從登入頁按「我是訪客」會進到 /rooms?visitor=1：清掉登入狀態後把網址換回 /rooms，
-    // 讓訪客看到的畫面和沒登入時直接開 /rooms 完全一樣（module-navigation.js 之後才執行，會看到乾淨的網址）
-    if (new URLSearchParams(window.location.search).get('visitor') === '1') {
-        localStorage.removeItem('se_user');
-        localStorage.removeItem('se_token');
-        history.replaceState(null, '', '/rooms' + window.location.hash);
+    const initUrlParams = new URLSearchParams(window.location.search);
+    if (initUrlParams.get('visitor') === '1' || initUrlParams.get('landing') === '1') {
+        if (initUrlParams.get('visitor') === '1') {
+            localStorage.removeItem('se_user');
+            localStorage.removeItem('se_token');
+        }
+        history.replaceState(null, '', '/' + window.location.hash);
     }
     const FLOOR_ORDER = ['B1', '1F', '2F', '3F', '4F', '5F'];
     // 管院各樓層實際平面圖（現場樓層簡介看板照片，已拉正並裁掉外框）；沒有照片的樓層顯示示意圖
@@ -724,7 +725,7 @@
         const user = getUser();
         const admin = isAdmin();
         if (window.setModuleNavigationVisible) {
-            window.setModuleNavigationVisible(Boolean(user));
+            window.setModuleNavigationVisible(true);
         }
         const roleLabel = { admin: '系統管理員', teacher: '授課老師', student: '學生' }[user?.role] || user?.role || '';
         document.getElementById('userInfo').classList.toggle('hidden', !user);

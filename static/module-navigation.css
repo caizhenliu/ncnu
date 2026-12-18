@@ -305,6 +305,18 @@
     transition: background 140ms ease;
 }
 
+.module-menu-login-badge {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #7A6A5E;
+    background: #F4EFE2;
+    border: 1px solid #E2D9C3;
+    white-space: nowrap;
+}
+
 .module-menu-link:hover,
 .module-menu-link:focus-visible,
 .module-menu-link[aria-current="page"] {

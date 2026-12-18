@@ -460,6 +460,24 @@
         }
         .fc-event.schedule-readonly { cursor: pointer; }
         .fc-event.schedule-equipment-event { cursor: pointer; }
+        .fc .fc-timegrid-event {
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+            overflow: hidden;
+        }
+        .fc .fc-timegrid-event .fc-event-main {
+            padding: 3px 4px;
+            font-size: 0.78rem;
+            line-height: 1.28;
+            overflow: hidden;
+        }
+        .fc .fc-timegrid-event .fc-event-time {
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .fc .fc-timegrid-event .fc-event-title {
+            word-break: break-word;
+        }
 
         .week-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
         .week-jump-label { display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: bold; color: #7A6A5E; margin-right: 2px; }
@@ -526,6 +544,21 @@
 
         .fc .fc-timegrid-slot-lunch {
             background-color: #B3E5FC !important;
+        }
+        body.can-click-schedule-slot .fc .fc-timegrid-slot-lane:not(.fc-timegrid-slot-lunch) {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        body.can-click-schedule-slot .fc .fc-timegrid-slot-lane:not(.fc-timegrid-slot-lunch):hover {
+            background-color: rgba(154, 181, 184, 0.16);
+        }
+        #courseForm.slot-selected-flash {
+            animation: slotFormFlash 0.9s ease;
+        }
+        @keyframes slotFormFlash {
+            0% { box-shadow: 0 0 0 0 rgba(154, 181, 184, 0.55); }
+            50% { box-shadow: 0 0 0 6px rgba(154, 181, 184, 0.25); }
+            100% { box-shadow: none; }
         }
 
         /* ---------- 學生登入後首頁 ---------- */
@@ -1123,9 +1156,9 @@
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <script src="/static/module-navigation.js?v=20261218-btn1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
+    <link rel="stylesheet" href="/static/theme.css?v=20261218-btn1">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -1135,6 +1168,19 @@
     <div class="user-bar" id="headerUserBar" style="display:none;">
         <span id="currentUserDisplay"></span>
         <span id="currentRoleBadge" class="badge"></span>
+        <div id="studentNotificationWrapper" class="notification-wrapper" style="display:none;">
+            <button type="button" id="studentNotificationBell" class="notification-bell" aria-label="借用通知" aria-expanded="false" aria-controls="studentNotificationPanel" onclick="toggleStudentNotifications()">
+                <i class="ic ic-bell ic-only" aria-hidden="true"></i>
+                <span id="studentNotificationCount" class="notification-count" hidden></span>
+            </button>
+            <section id="studentNotificationPanel" class="notification-panel" aria-label="借用通知清單" hidden>
+                <div class="notification-panel-header">
+                    <strong>借用通知</strong>
+                    <button type="button" id="studentNotificationMarkRead" class="notification-mark-read" onclick="markAllStudentNotificationsRead()">全部標為已讀</button>
+                </div>
+                <div id="studentNotificationList" aria-live="polite"></div>
+            </section>
+        </div>
         <div id="teacherNotificationWrapper" class="notification-wrapper" style="display:none;">
             <button type="button" id="teacherNotificationBell" class="notification-bell" aria-label="排課通知" aria-expanded="false" aria-controls="teacherNotificationPanel" onclick="toggleTeacherNotifications()">
                 <i class="ic ic-bell ic-only" aria-hidden="true"></i>
@@ -1771,6 +1817,78 @@
     </section>
 </div>
 
+<div id="slotCreateModal" class="course-submit-modal" aria-hidden="true" onclick="closeSlotCreateModal(event)">
+    <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="slotCreateTitle" onclick="handleCourseDialogClick(event)">
+        <h2 id="slotCreateTitle"><i class="ic ic-plus-circle" aria-hidden="true"></i>新增排課</h2>
+        <p id="slotCreateDescription">已自動帶入您點選的時段，填寫課程名稱即可新增。</p>
+        <form id="slotCreateForm" onsubmit="submitSlotCreateCourse(event)">
+            <div class="form-group">
+                <label for="slotCourseName">課程名稱</label>
+                <input type="text" id="slotCourseName" placeholder="例如：軟體工程" required>
+            </div>
+            <div class="form-group" id="slotTeacherGroup" style="display:none;">
+                <div class="time-row">
+                    <div class="form-group">
+                        <label for="slotDepartmentTarget">系所</label>
+                        <select id="slotDepartmentTarget" onchange="syncSlotTeacherTargets()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="slotTeacherId">教師</label>
+                        <select id="slotTeacherId"></select>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="slotRoomId">教室</label>
+                <select id="slotRoomId" required></select>
+            </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="slotSemesterCode">學期</label>
+                    <select id="slotSemesterCode" required>
+                        <option value="115-1">115-1（2026/09/07 - 2026/12/25）</option>
+                        <option value="115-2">115-2（2027/02/22 - 2027/06/11）</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="slotWeekParity">上課週次</label>
+                    <select id="slotWeekParity" required>
+                        <option value="all">每週上課</option>
+                        <option value="odd">單數週（第 1、3、5… 週）</option>
+                        <option value="even">雙數週（第 2、4、6… 週）</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="slotDayOfWeek">日期</label>
+                <select id="slotDayOfWeek" required>
+                    <option value="1">星期一 (Monday)</option>
+                    <option value="2">星期二 (Tuesday)</option>
+                    <option value="3">星期三 (Wednesday)</option>
+                    <option value="4">星期四 (Thursday)</option>
+                    <option value="5">星期五 (Friday)</option>
+                    <option value="6">星期六 (Saturday)</option>
+                    <option value="7">星期日 (Sunday)</option>
+                </select>
+            </div>
+            <div class="time-row">
+                <div class="form-group">
+                    <label for="slotStartTime">上課時間</label>
+                    <select id="slotStartTime" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="slotEndTime">下課時間</label>
+                    <select id="slotEndTime" required></select>
+                </div>
+            </div>
+            <div class="course-edit-actions">
+                <button type="button" class="btn-secondary" onclick="closeSlotCreateModal()">取消</button>
+                <button type="submit" id="slotCreateSubmitBtn">送出排課</button>
+            </div>
+        </form>
+    </section>
+</div>
+
 <div id="courseEquipmentModal" class="course-submit-modal" aria-hidden="true" onclick="closeCourseEquipmentModal(event)">
     <section class="course-submit-dialog course-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="courseEquipmentTitle" onclick="handleCourseDialogClick(event)">
         <h2 id="courseEquipmentTitle">申請課程借用物品</h2>
@@ -2139,6 +2257,7 @@
     let teacherNotificationRefreshTimer = null;
     let isRefreshingTeacherNotifications = false;
     let adminApplicationNotifications = [];
+    let studentBookingNotifications = [];
     const normalizedCourseScopes = new Set();
 
     // ==========================================
@@ -2354,7 +2473,7 @@
             const createdAt = new Date(notification.created_at);
             if (!Number.isNaN(createdAt.getTime())) {
                 timestamp.dateTime = createdAt.toISOString();
-                timestamp.textContent = createdAt.toLocaleString('zh-TW');
+                timestamp.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
             }
             item.append(title, message, timestamp);
             list.appendChild(item);
@@ -2412,6 +2531,111 @@
             errorMessage.className = 'notification-empty';
             errorMessage.textContent = '無法更新通知狀態，請稍後重試。';
             list.appendChild(errorMessage);
+        }
+    }
+
+    function toggleStudentNotifications() {
+        const panel = document.getElementById('studentNotificationPanel');
+        const isOpening = panel.hidden;
+        panel.hidden = !isOpening;
+        document.getElementById('studentNotificationBell').setAttribute('aria-expanded', String(isOpening));
+        if (isOpening) refreshStudentNotifications();
+    }
+
+    function closeStudentNotificationsOnOutsideClick(event) {
+        const wrapper = document.getElementById('studentNotificationWrapper');
+        const panel = document.getElementById('studentNotificationPanel');
+        if (wrapper && panel && !panel.hidden && !wrapper.contains(event.target)) {
+            panel.hidden = true;
+            document.getElementById('studentNotificationBell').setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    document.addEventListener('click', closeStudentNotificationsOnOutsideClick);
+
+    function getReadStudentNotificationIds() {
+        const user = getCurrentUser();
+        if (!user) return new Set();
+        try {
+            return new Set(JSON.parse(localStorage.getItem(`se_student_booking_read_notifications_${user.user_id}`) || '[]'));
+        } catch (error) {
+            return new Set();
+        }
+    }
+
+    function markAllStudentNotificationsRead() {
+        const user = getCurrentUser();
+        if (!user) return;
+        localStorage.setItem(
+            `se_student_booking_read_notifications_${user.user_id}`,
+            JSON.stringify(studentBookingNotifications.map(item => `booking_review:${item.id}`))
+        );
+        renderStudentNotifications();
+    }
+
+    function renderStudentNotifications() {
+        if (getCurrentUser()?.role !== 'student') return;
+        const readIds = getReadStudentNotificationIds();
+        const unread = studentBookingNotifications.filter(
+            item => !readIds.has(`booking_review:${item.id}`)
+        );
+        const countBadge = document.getElementById('studentNotificationCount');
+        const markReadButton = document.getElementById('studentNotificationMarkRead');
+        countBadge.textContent = unread.length > 99 ? '99+' : String(unread.length);
+        countBadge.hidden = unread.length === 0;
+        markReadButton.hidden = unread.length === 0;
+
+        const list = document.getElementById('studentNotificationList');
+        list.replaceChildren();
+        if (studentBookingNotifications.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'notification-empty';
+            emptyMessage.textContent = '目前沒有借用審核通知。';
+            list.appendChild(emptyMessage);
+            return;
+        }
+
+        studentBookingNotifications.forEach(notification => {
+            const key = `booking_review:${notification.id}`;
+            const item = document.createElement('article');
+            item.className = `notification-item${readIds.has(key) ? '' : ' unread'}`;
+            const title = document.createElement('strong');
+            title.textContent = notification.title;
+            const message = document.createElement('p');
+            message.textContent = notification.message;
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'notification-mark-read';
+            action.textContent = '查看紀錄';
+            action.addEventListener('click', () => {
+                document.getElementById('studentNotificationPanel').hidden = true;
+                document.getElementById('studentNotificationBell').setAttribute('aria-expanded', 'false');
+                window.location.href = '/bookings';
+            });
+            const timestamp = document.createElement('time');
+            const createdAt = new Date(notification.created_at);
+            if (!Number.isNaN(createdAt.getTime())) {
+                timestamp.dateTime = createdAt.toISOString();
+                timestamp.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
+            }
+            item.append(title, message, timestamp, action);
+            list.appendChild(item);
+        });
+    }
+
+    async function refreshStudentNotifications() {
+        if (getCurrentUser()?.role !== 'student') return;
+        try {
+            const response = await fetch(`${API_BASE}/bookings/notifications`, {
+                headers: getScheduleAuthHeaders(),
+                cache: 'no-store'
+            });
+            if (!response.ok) return;
+            const result = await response.json();
+            studentBookingNotifications = result.notifications || [];
+            renderStudentNotifications();
+        } catch (error) {
+            console.error('讀取學生借用通知失敗：', error);
         }
     }
 
@@ -2511,7 +2735,7 @@
             const createdAt = new Date(notification.created_at);
             if (!Number.isNaN(createdAt.getTime())) {
                 timestamp.dateTime = createdAt.toISOString();
-                timestamp.textContent = createdAt.toLocaleString('zh-TW');
+                timestamp.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
             }
             item.append(title, message, timestamp, action);
             list.appendChild(item);
@@ -2630,6 +2854,7 @@
         const user = getCurrentUser();
         if (!isRoleHomeSupported(user)) return;
         studentActiveView = 'schedule';
+        window.history.replaceState({}, '', '/?view=schedule');
         if (user.role === 'teacher') {
             activeScheduleFilter = null;
             syncTeacherScheduleModeUI(user);
@@ -2653,6 +2878,7 @@
         const user = getCurrentUser();
         if (user?.role !== 'student') return;
         studentActiveView = 'planner';
+        window.history.replaceState({}, '', '/?view=planner');
         activeScheduleFilter = null;
         resetForm();
         syncStudentScheduleModeUI(user);
@@ -2670,6 +2896,7 @@
         const user = getCurrentUser();
         if (user?.role !== 'teacher') return;
         studentActiveView = 'query';
+        window.history.replaceState({}, '', '/?view=query');
         activeScheduleFilter = null;
         if (document.getElementById('calendarFilterType')) {
             document.getElementById('calendarFilterType').value = 'room';
@@ -3231,12 +3458,19 @@
         const headerUserBar = document.getElementById('headerUserBar');
 
         if (!user) {
+            const params = new URLSearchParams(window.location.search);
+            const wantsLoginPage = params.get('login') === '1' || params.get('tab') === 'register';
+            if (!wantsLoginPage) {
+                window.location.replace('/rooms?landing=1');
+                return;
+            }
             authSection.style.display = 'block';
             if (studentHomeSection) studentHomeSection.style.display = 'none';
             if (teacherHomeSection) teacherHomeSection.style.display = 'none';
             if (adminHomeSection) adminHomeSection.style.display = 'none';
             mainAppSection.style.display = 'none';
             headerUserBar.style.display = 'none';
+            document.getElementById('studentNotificationWrapper').style.display = 'none';
             document.getElementById('teacherNotificationWrapper').style.display = 'none';
             document.getElementById('adminNotificationWrapper').style.display = 'none';
         } else {
@@ -3302,10 +3536,15 @@
             clearInterval(teacherNotificationRefreshTimer);
             teacherNotificationRefreshTimer = null;
         }
+        document.getElementById('studentNotificationWrapper').style.display =
+            user.role === 'student' ? 'block' : 'none';
         document.getElementById('teacherNotificationWrapper').style.display =
             user.role === 'teacher' ? 'block' : 'none';
         document.getElementById('adminNotificationWrapper').style.display =
             user.role === 'admin' ? 'block' : 'none';
+        if (user.role === 'student') {
+            refreshStudentNotifications();
+        }
         document.getElementById('teacherNotificationPanel').hidden = true;
         document.getElementById('teacherNotificationBell').setAttribute('aria-expanded', 'false');
         document.getElementById('adminNotificationPanel').hidden = true;
@@ -4406,6 +4645,7 @@
         const isAdmin = user.role === 'admin';
         const isQueryMode = isQueryOnlyView(user);
         const isPlanner = isStudentPlannerActive();
+        document.body.classList.toggle('can-click-schedule-slot', !isQueryMode);
         const roomById = new Map(dbRooms.map(room => [room.room_id, room]));
         const teacherById = new Map(dbTeachers.map(teacher => [teacher.user_id, teacher]));
         const roomConflictCourseIds = (!isQueryMode && !isPlanner) ? getRoomConflictCourseIds(dbCourses) : new Set();
@@ -4485,6 +4725,7 @@
             calendarInstance.removeAllEvents();
             calendarInstance.addEventSource(events);
             calendarInstance.setOption('editable', true);
+            calendarInstance.setOption('selectable', !isQueryMode);
             return;
         }
 
@@ -4512,6 +4753,10 @@
             slotLaneClassNames: arg => arg.date.getHours() === 12 ? ['fc-timegrid-slot-lunch'] : [],
             slotLabelClassNames: arg => arg.date.getHours() === 12 ? ['fc-timegrid-slot-lunch'] : [],
             allDaySlot: false,
+            slotEventOverlap: false,
+            selectable: !isQueryMode,
+            selectMirror: true,
+            select: handleCalendarSlotSelect,
             height: 'auto',
             eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
             events: events,
@@ -4521,6 +4766,12 @@
                 info.el.dataset.scheduleBorderColor = info.event.borderColor;
                 if (info.el.classList.contains('schedule-equipment-event')) {
                     info.el.title = '點擊申請課程借用物品';
+                } else if (!info.el.title && info.event.title) {
+                    const startText = info.event.start ? info.event.start.toTimeString().slice(0, 5) : '';
+                    const endText = info.event.end ? info.event.end.toTimeString().slice(0, 5) : '';
+                    info.el.title = startText && endText
+                        ? `${startText} - ${endText} ${info.event.title}`
+                        : info.event.title;
                 }
             },
             eventClick: handleCalendarEventClick,
@@ -4529,6 +4780,212 @@
         });
 
         calendarInstance.render();
+    }
+
+    function findClassPeriodByHour(hour) {
+        const prefix = `${String(hour).padStart(2, '0')}:`;
+        return CLASS_PERIODS.find(period => period.start.startsWith(prefix)) || null;
+    }
+
+    function syncSlotTeacherTargets(preferredTeacherName = null) {
+        const deptSelect = document.getElementById('slotDepartmentTarget');
+        const dept = deptSelect.value;
+        const teacherSelect = document.getElementById('slotTeacherId');
+        const departmentTeacherNames = dbTeachersByDepartment[dept] || [];
+        teacherSelect.innerHTML = '<option value="">請選擇教師</option>' +
+            departmentTeacherNames.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+        teacherSelect.disabled = !dept;
+        if (preferredTeacherName && departmentTeacherNames.includes(preferredTeacherName)) {
+            teacherSelect.value = preferredTeacherName;
+        }
+    }
+
+    function openSlotCreateModal(dayOfWeek, startTime, endTime) {
+        const user = getCurrentUser();
+        if (!user) return;
+        const isAdmin = user.role === 'admin';
+        const isPlanner = isStudentPlannerActive();
+
+        document.getElementById('slotCourseName').value = '';
+
+        const teacherGroup = document.getElementById('slotTeacherGroup');
+        teacherGroup.style.display = isAdmin ? 'block' : 'none';
+        if (isAdmin) {
+            const srcDept = document.getElementById('courseDepartmentTarget');
+            const dstDept = document.getElementById('slotDepartmentTarget');
+            dstDept.innerHTML = '<option value="">請選擇系所</option>' +
+                dbDepartments.map(department => `<option value="${escapeHtml(department)}">${escapeHtml(department)}</option>`).join('');
+            dstDept.value = srcDept.value || dbDepartments[0] || '';
+            const srcTeacher = document.getElementById('teacherId').value || null;
+            syncSlotTeacherTargets(srcTeacher);
+        }
+
+        const srcRoom = document.getElementById('roomId');
+        const dstRoom = document.getElementById('slotRoomId');
+        dstRoom.innerHTML = srcRoom.innerHTML;
+        if (srcRoom.value) dstRoom.value = srcRoom.value;
+
+        document.getElementById('slotSemesterCode').value = document.getElementById('semesterCode').value || '115-1';
+        document.getElementById('slotWeekParity').value = document.getElementById('weekParity').value || 'all';
+        document.getElementById('slotDayOfWeek').value = String(dayOfWeek);
+
+        const slotStart = document.getElementById('slotStartTime');
+        const slotEnd = document.getElementById('slotEndTime');
+        slotStart.innerHTML = CLASS_PERIODS.map(p => `<option value="${p.start}">${p.code} 節（${p.start}）</option>`).join('');
+        slotEnd.innerHTML = CLASS_PERIODS.map(p => `<option value="${p.end}">${p.code} 節（${p.end}）</option>`).join('');
+        slotStart.value = startTime;
+        slotEnd.value = endTime;
+
+        const titleEl = document.getElementById('slotCreateTitle');
+        const descEl = document.getElementById('slotCreateDescription');
+        const submitBtn = document.getElementById('slotCreateSubmitBtn');
+        if (isPlanner) {
+            titleEl.innerHTML = '<i class="ic ic-plus-circle" aria-hidden="true"></i>新增個人排課';
+            descEl.textContent = '已自動帶入您點選的時段，將加入您的個人排課表。';
+            submitBtn.textContent = '加入排課表';
+        } else if (user.role === 'teacher') {
+            titleEl.innerHTML = '<i class="ic ic-plus-circle" aria-hidden="true"></i>加入預覽課程';
+            descEl.textContent = '新增後會先保留為預覽；確認內容無誤後，再送出申請給管理員。';
+            submitBtn.textContent = '加入預覽';
+        } else {
+            titleEl.innerHTML = '<i class="ic ic-plus-circle" aria-hidden="true"></i>新增排課';
+            descEl.textContent = '已自動帶入您點選的時段，填寫課程名稱即可送出排課。';
+            submitBtn.textContent = '送出排課';
+        }
+
+        const modal = document.getElementById('slotCreateModal');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('slotCourseName').focus();
+    }
+
+    function closeSlotCreateModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('slotCreateModal');
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    async function submitSlotCreateCourse(event) {
+        event.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const isPlanner = isStudentPlannerActive();
+        const isAdmin = user.role === 'admin';
+        const teacherName = document.getElementById('slotTeacherId').value;
+
+        if (isAdmin && !teacherName) {
+            alert('請先選擇系所與教師！');
+            return;
+        }
+
+        const payload = isPlanner
+            ? {
+                course_name: document.getElementById('slotCourseName').value.trim(),
+                room_id: Number(document.getElementById('slotRoomId').value) || null,
+                semester_code: document.getElementById('slotSemesterCode').value,
+                week_parity: document.getElementById('slotWeekParity').value,
+                day_of_week: Number(document.getElementById('slotDayOfWeek').value),
+                start_time: document.getElementById('slotStartTime').value + ':00',
+                end_time: document.getElementById('slotEndTime').value + ':00'
+            }
+            : {
+                course_name: document.getElementById('slotCourseName').value.trim(),
+                teacher_name: isAdmin ? teacherName : user.full_name,
+                teacher_id: isAdmin
+                    ? (dbTeachers.find(t => t.full_name === teacherName)?.user_id || null)
+                    : user.user_id,
+                room_id: Number(document.getElementById('slotRoomId').value),
+                semester_code: document.getElementById('slotSemesterCode').value,
+                week_parity: document.getElementById('slotWeekParity').value,
+                day_of_week: Number(document.getElementById('slotDayOfWeek').value),
+                start_time: document.getElementById('slotStartTime').value + ':00',
+                end_time: document.getElementById('slotEndTime').value + ':00'
+            };
+
+        if (!payload.course_name) {
+            alert('請輸入課程名稱！');
+            return;
+        }
+        if (payload.start_time >= payload.end_time) {
+            alert('結束時間必須晚於開始時間！');
+            return;
+        }
+        if (overlapsLunchBreak(payload.start_time, payload.end_time)) {
+            showCenteredNotice(LUNCH_BLOCK_MESSAGE, '無法排課');
+            return;
+        }
+        if (!isPlanner && isAdmin) {
+            const conflictMessage = findAssignedScheduleConflict(payload);
+            if (conflictMessage) {
+                showCenteredNotice(conflictMessage, '因衝突無法排課');
+                return;
+            }
+        }
+
+        const submitBtn = document.getElementById('slotCreateSubmitBtn');
+        submitBtn.disabled = true;
+        try {
+            const endpoint = isPlanner ? `${API_BASE}/schedules/student-courses` : `${API_BASE}/schedules/courses`;
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: getScheduleAuthHeaders(true),
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                if (res.status === 409) {
+                    showCenteredNotice(err.detail || '因衝突無法排課', '因衝突無法排課');
+                } else {
+                    alert(err.detail || '儲存失敗');
+                }
+                return;
+            }
+            closeSlotCreateModal();
+            await refreshAllViews();
+            alert(isPlanner ? '已加入個人排課表！' : (user.role === 'teacher' ? '已加入預覽，確認後點擊藍色課程即可送出申請！' : '排課新增成功！'));
+        } catch (err) {
+            alert(`新增排課失敗：${err.message}`);
+        } finally {
+            submitBtn.disabled = false;
+        }
+    }
+
+    function handleCalendarSlotSelect(info) {
+        const user = getCurrentUser();
+        if (!user || isQueryOnlyView(user)) {
+            calendarInstance?.unselect();
+            return;
+        }
+
+        const startHour = info.start.getHours();
+        const endDateMinusOne = new Date(info.end.getTime() - 60000);
+        let endHour = endDateMinusOne.getHours();
+
+        if (startHour === 12) {
+            calendarInstance?.unselect();
+            alert(LUNCH_BLOCK_MESSAGE);
+            return;
+        }
+
+        if (startHour < 12 && endHour >= 12) {
+            endHour = 11;
+        } else if (endHour > 21) {
+            endHour = 21;
+        }
+
+        const startPeriod = findClassPeriodByHour(startHour);
+        const endPeriod = findClassPeriodByHour(Math.max(startHour, endHour)) || startPeriod;
+        if (!startPeriod || !endPeriod) {
+            calendarInstance?.unselect();
+            return;
+        }
+
+        const rawDay = info.start.getDay();
+        const dayOfWeek = rawDay === 0 ? 7 : rawDay;
+        calendarInstance?.unselect();
+        openSlotCreateModal(dayOfWeek, startPeriod.start, endPeriod.end);
     }
 
     function handleCalendarEventClick(info) {
@@ -5225,12 +5682,7 @@
             }
             changesSaved = true;
             await refreshAllViews();
-            const updatedCourse = dbCourses.find(item => item.course_id === courseId);
-            if (!updatedCourse) throw new Error('重新載入後找不到更新的課程');
-            renderAdminCourseSummary(updatedCourse);
-            document.getElementById('adminCourseEditForm').style.display = 'none';
-            document.getElementById('adminCourseSummary').style.display = '';
-            document.querySelector('#adminCourseSummary .btn-edit').focus();
+            closeAdminCourseModal(null, true);
             alert('課程資料已更新。');
         } catch (error) {
             if (changesSaved) {
@@ -5666,7 +6118,7 @@
 
         ctx.fillStyle = '#6E5E52';
         ctx.font = '26px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
-        const nowStr = new Date().toLocaleDateString('zh-TW');
+        const nowStr = new Date().toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' });
         ctx.fillText(`學生：${user.full_name || ''}　｜　匯出日期：${nowStr}（僅供個人規劃檢視）`, padX, headerY + 84);
 
         const slots = [

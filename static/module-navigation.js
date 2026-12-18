@@ -38,7 +38,6 @@
 
     const header = document.querySelector('header');
     if (!header) return;
-    if (new URLSearchParams(window.location.search).get('visitor') === '1') return;
 
     header.querySelectorAll('.module-navigation, .nav-group, a.nav-link').forEach(element => {
         element.remove();
@@ -167,14 +166,15 @@
     panel.appendChild(studentPlannerLink);
 
     const modules = [
-        { href: '/', icon: 'calendar', label: '學期課程排課' },
-        { href: '/rooms', icon: 'building', label: '管院空間查詢' },
-        { href: '/bookings', icon: 'package', label: '空間／物品預約借用' }
+        { href: '/', icon: 'calendar', label: '學期課程排課', requiresLogin: true },
+        { href: '/rooms', icon: 'building', label: '管院空間查詢', requiresLogin: false },
+        { href: '/bookings', icon: 'package', label: '空間／物品預約借用', requiresLogin: true }
     ];
 
     let scheduleModuleLink = null;
     let scheduleModuleLabel = null;
     let scheduleModuleIcon = null;
+    const guestRestrictedLinks = [];
     for (const module of modules) {
         const link = document.createElement('a');
         link.className = 'module-menu-link';
@@ -203,7 +203,22 @@
             });
         }
         link.append(icon, label);
-        if (window.location.pathname === module.href) {
+        if (module.requiresLogin) {
+            const badge = document.createElement('span');
+            badge.className = 'module-menu-login-badge';
+            badge.textContent = '需登入';
+            badge.hidden = true;
+            link.appendChild(badge);
+            guestRestrictedLinks.push({ link, badge });
+            link.addEventListener('click', event => {
+                if (!getCurrentUser()) {
+                    event.preventDefault();
+                    closeModuleMenu();
+                    window.location.href = '/?login=1';
+                }
+            });
+        }
+        if (window.location.pathname === module.href || (module.href === '/rooms' && Boolean(document.getElementById('roomList')))) {
             link.setAttribute('aria-current', 'page');
         }
         panel.appendChild(link);
@@ -249,7 +264,19 @@
     annIcon.innerHTML = '<i class="ic ic-message ic-only"></i>';
     const annLabel = document.createElement('span');
     annLabel.textContent = '公告欄';
-    announcementLink.append(annIcon, annLabel);
+    const annLoginBadge = document.createElement('span');
+    annLoginBadge.className = 'module-menu-login-badge';
+    annLoginBadge.textContent = '需登入';
+    annLoginBadge.hidden = true;
+    announcementLink.append(annIcon, annLabel, annLoginBadge);
+    guestRestrictedLinks.push({ link: announcementLink, badge: annLoginBadge });
+    announcementLink.addEventListener('click', event => {
+        if (!getCurrentUser()) {
+            event.preventDefault();
+            closeModuleMenu();
+            window.location.href = '/?login=1';
+        }
+    });
     if (window.location.pathname === '/announcements') {
         announcementLink.setAttribute('aria-current', 'page');
     }
@@ -266,7 +293,19 @@
     lfIcon.innerHTML = '<i class="ic ic-backpack ic-only"></i>';
     const lfLabel = document.createElement('span');
     lfLabel.textContent = '失物招領';
-    lostFoundLink.append(lfIcon, lfLabel);
+    const lfLoginBadge = document.createElement('span');
+    lfLoginBadge.className = 'module-menu-login-badge';
+    lfLoginBadge.textContent = '需登入';
+    lfLoginBadge.hidden = true;
+    lostFoundLink.append(lfIcon, lfLabel, lfLoginBadge);
+    guestRestrictedLinks.push({ link: lostFoundLink, badge: lfLoginBadge });
+    lostFoundLink.addEventListener('click', event => {
+        if (!getCurrentUser()) {
+            event.preventDefault();
+            closeModuleMenu();
+            window.location.href = '/?login=1';
+        }
+    });
     if (window.location.pathname === '/lost-found') {
         lostFoundLink.setAttribute('aria-current', 'page');
     }
@@ -325,14 +364,14 @@
     notificationBell.className = 'module-notification-bell';
     notificationBell.id = 'moduleAdminNotificationBell';
     notificationBell.style.setProperty('box-sizing', 'border-box');
-    notificationBell.style.setProperty('width', '40px', 'important');
-    notificationBell.style.setProperty('min-width', '40px', 'important');
-    notificationBell.style.setProperty('max-width', '40px', 'important');
-    notificationBell.style.setProperty('height', '40px', 'important');
-    notificationBell.style.setProperty('min-height', '40px', 'important');
-    notificationBell.style.setProperty('max-height', '40px', 'important');
+    notificationBell.style.setProperty('width', '36px', 'important');
+    notificationBell.style.setProperty('min-width', '36px', 'important');
+    notificationBell.style.setProperty('max-width', '36px', 'important');
+    notificationBell.style.setProperty('height', '36px', 'important');
+    notificationBell.style.setProperty('min-height', '36px', 'important');
+    notificationBell.style.setProperty('max-height', '36px', 'important');
     notificationBell.style.setProperty('padding', '0', 'important');
-    notificationBell.style.setProperty('font-size', '1.15rem');
+    notificationBell.style.setProperty('font-size', '1.05rem');
     notificationBell.style.setProperty('line-height', '1');
     notificationBell.setAttribute('aria-label', '申請通知（帳號與排課）');
     notificationBell.setAttribute('aria-expanded', 'false');
@@ -385,7 +424,7 @@
         console.warn('無法讀取登入者資訊，已隱藏模組選單。', error);
     }
     window.setModuleNavigationVisible = setModuleNavigationVisible;
-    setModuleNavigationVisible(hasUser);
+    setModuleNavigationVisible(hasUser || window.location.pathname === '/rooms' || Boolean(document.getElementById('roomList')));
 
     function updateAccountReviewLink() {
         let user = null;
@@ -449,7 +488,7 @@
                     scheduleQueryLink.removeAttribute('aria-current');
                     studentPlannerLink.removeAttribute('aria-current');
                 }
-            } else {
+            } else if (!document.getElementById('roomList')) {
                 homeLink.removeAttribute('aria-current');
                 scheduleModuleLink?.setAttribute('aria-current', 'page');
                 scheduleQueryLink.removeAttribute('aria-current');
@@ -460,9 +499,14 @@
         accountReviewLink.style.display = display;
         divider.style.display = display === 'flex' ? 'block' : 'none';
         annLabel.textContent = isAdmin ? '公告管理' : '公告欄';
-        announcementLink.style.display = user ? 'flex' : 'none';
-        lostFoundLink.style.display = user ? 'flex' : 'none';
+        announcementLink.style.display = 'flex';
+        lostFoundLink.style.display = 'flex';
         accountManageLink.style.display = (isStudent || isTeacher) ? 'flex' : 'none';
+        const isGuest = !user;
+        for (const item of guestRestrictedLinks) {
+            item.badge.hidden = !isGuest;
+            item.link.classList.toggle('is-login-required', isGuest);
+        }
     }
     window.updateModuleNavigationState = updateAccountReviewLink;
     updateAccountReviewLink();
@@ -516,8 +560,12 @@
     }
 
     function getReadNotificationIds() {
+        const user = getCurrentUser();
+        const storageKey = user?.role === 'student'
+            ? `se_student_booking_read_notifications_${user.user_id}`
+            : 'se_admin_schedule_read_notifications';
         try {
-            return new Set(JSON.parse(localStorage.getItem('se_admin_schedule_read_notifications') || '[]'));
+            return new Set(JSON.parse(localStorage.getItem(storageKey) || '[]'));
         } catch (error) {
             return new Set();
         }
@@ -542,13 +590,21 @@
     function renderModuleNotifications() {
         const user = getCurrentUser();
         const isTeacher = user?.role === 'teacher';
-        notificationTitle.textContent = isTeacher ? '排課通知' : '申請通知（帳號與排課）';
+        const isStudent = user?.role === 'student';
+        notificationTitle.textContent = isStudent
+            ? '借用通知'
+            : (isTeacher ? '排課通知' : '申請通知（帳號與排課）');
         notificationBell.setAttribute('aria-label', notificationTitle.textContent);
-        notificationPanel.setAttribute('aria-label', isTeacher ? '排課通知清單' : '申請通知清單');
+        notificationPanel.setAttribute(
+            'aria-label',
+            isStudent ? '借用通知清單' : (isTeacher ? '排課通知清單' : '申請通知清單')
+        );
 
         const readIds = getReadNotificationIds();
         const unreadCount = isTeacher
             ? Number(teacherUnreadCount) || 0
+            : isStudent
+            ? moduleNotifications.filter(item => !readIds.has(`booking_review:${item.id}`)).length
             : moduleNotifications.filter(item => !readIds.has(`${item.type}:${item.id}`)).length;
 
         const count = document.getElementById('moduleAdminNotificationCount');
@@ -560,8 +616,39 @@
         if (moduleNotifications.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'module-notification-empty';
-            empty.textContent = isTeacher ? '目前沒有排課通知。' : '目前沒有待審核的帳號或排課申請。';
+            empty.textContent = isStudent
+                ? '目前沒有借用審核通知。'
+                : (isTeacher ? '目前沒有排課通知。' : '目前沒有待審核的帳號或排課申請。');
             notificationList.appendChild(empty);
+            return;
+        }
+
+        if (isStudent) {
+            moduleNotifications.forEach(notification => {
+                const key = `booking_review:${notification.id}`;
+                const item = document.createElement('article');
+                item.className = `module-notification-item${readIds.has(key) ? '' : ' unread'}`;
+                const title = document.createElement('strong');
+                title.textContent = notification.title;
+                const message = document.createElement('p');
+                message.textContent = notification.message;
+                const action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'module-notification-action';
+                action.textContent = '查看紀錄';
+                action.addEventListener('click', () => {
+                    closeAdminNotificationPanel();
+                    window.location.href = '/bookings';
+                });
+                const time = document.createElement('time');
+                const createdAt = new Date(notification.created_at);
+                if (!Number.isNaN(createdAt.getTime())) {
+                    time.dateTime = createdAt.toISOString();
+                    time.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
+                }
+                item.append(title, message, time, action);
+                notificationList.appendChild(item);
+            });
             return;
         }
 
@@ -577,7 +664,7 @@
                 const createdAt = new Date(notification.created_at);
                 if (!Number.isNaN(createdAt.getTime())) {
                     time.dateTime = createdAt.toISOString();
-                    time.textContent = createdAt.toLocaleString('zh-TW');
+                    time.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
                 }
                 item.append(title, message, time);
                 notificationList.appendChild(item);
@@ -602,7 +689,7 @@
             const createdAt = new Date(notification.created_at);
             if (!Number.isNaN(createdAt.getTime())) {
                 time.dateTime = createdAt.toISOString();
-                time.textContent = createdAt.toLocaleString('zh-TW');
+                time.textContent = createdAt.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
             }
             item.append(title, message, time, action);
             notificationList.appendChild(item);
@@ -614,7 +701,7 @@
         if (!notificationWrapper.isConnected) return;
         const user = getCurrentUser();
         const role = user?.role;
-        if (role !== 'admin' && role !== 'teacher') {
+        if (role !== 'admin' && role !== 'teacher' && role !== 'student') {
             notificationWrapper.style.display = 'none';
             return;
         }
@@ -622,9 +709,11 @@
         const token = localStorage.getItem('se_token');
         if (!token) return;
 
-        const endpoint = role === 'teacher'
-            ? '/api/schedules/notifications'
-            : '/api/schedules/admin/application-notifications';
+        const endpoint = role === 'student'
+            ? '/api/bookings/notifications'
+            : (role === 'teacher'
+                ? '/api/schedules/notifications'
+                : '/api/schedules/admin/application-notifications');
 
         try {
             const response = await fetch(endpoint, {
@@ -671,6 +760,14 @@
             } catch (error) {
                 console.error('更新排課通知狀態失敗：', error);
             }
+            return;
+        }
+        if (user?.role === 'student') {
+            localStorage.setItem(
+                `se_student_booking_read_notifications_${user.user_id}`,
+                JSON.stringify(moduleNotifications.map(item => `booking_review:${item.id}`))
+            );
+            renderModuleNotifications();
             return;
         }
         localStorage.setItem(

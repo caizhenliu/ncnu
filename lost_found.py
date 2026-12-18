@@ -86,7 +86,7 @@ def list_lost_found(current_user: dict = Depends(get_current_user)):
                     l.claimer_student_id,
                     l.claimer_name,
                     COALESCE(u.full_name, '管理員') AS author_name,
-                    TO_CHAR(l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'MM/DD') AS date_label,
+                    TO_CHAR(l.created_at, 'MM/DD') AS date_label,
                     TO_CHAR(l.claimed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS claimed_at_label,
                     l.created_at,
                     l.claimed_at
@@ -156,7 +156,7 @@ def create_lost_found(
                     claimed_note,
                     claimer_student_id,
                     claimer_name,
-                    TO_CHAR(created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'MM/DD') AS date_label,
+                    TO_CHAR(created_at, 'MM/DD') AS date_label,
                     TO_CHAR(claimed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS claimed_at_label,
                     created_at,
                     claimed_at

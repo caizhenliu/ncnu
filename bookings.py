@@ -152,8 +152,14 @@ def get_used_item_counts(
     start_time: str,
     end_time: str,
     exclude_booking_id: Optional[int] = None,
+    room_id: Optional[int] = None,
 ) -> dict:
     used_counts = {name: 0 for name in DEFAULT_ITEM_INVENTORY}
+    target_room_code = None
+    if room_id is not None:
+        cur.execute("SELECT room_code FROM rooms WHERE room_id = %s", (room_id,))
+        room_row = cur.fetchone()
+        target_room_code = room_row["room_code"] if room_row else None
 
     params = [target_date, end_time, start_time]
     exclude_sql = ""
@@ -163,7 +169,7 @@ def get_used_item_counts(
 
     cur.execute(
         f"""
-        SELECT borrowed_items
+        SELECT room_id, borrowed_items
         FROM bookings
         WHERE booking_date = %s
           AND review_status IN ('pending', 'approved')
@@ -177,13 +183,18 @@ def get_used_item_counts(
     for row in cur.fetchall():
         for raw_item in (row["borrowed_items"] or []):
             name, qty = parse_item_qty(raw_item)
-            if name in used_counts:
+            if name not in used_counts:
+                continue
+            if name == "鑰匙":
+                if room_id is not None and row["room_id"] == room_id:
+                    used_counts[name] += qty
+            else:
                 used_counts[name] += qty
 
     ensure_course_equipment_requests_table(cur)
     cur.execute(
         """
-        SELECT borrowed_items
+        SELECT room_code, borrowed_items
         FROM schedule_equipment_requests
         WHERE booking_date = %s
           AND review_status IN ('pending', 'approved')
@@ -196,7 +207,12 @@ def get_used_item_counts(
     for row in cur.fetchall():
         for raw_item in (row["borrowed_items"] or []):
             name, qty = parse_item_qty(raw_item)
-            if name in used_counts:
+            if name not in used_counts:
+                continue
+            if name == "鑰匙":
+                if target_room_code is not None and row["room_code"] == target_room_code:
+                    used_counts[name] += qty
+            else:
                 used_counts[name] += qty
 
     return used_counts
@@ -306,6 +322,7 @@ def get_booking_options(
     booking_date: Optional[date] = None,
     start_time: Optional[str] = None,
     end_time: Optional[str] = None,
+    room_id: Optional[int] = None,
     current_user: dict = Depends(get_current_user),
 ):
     with get_db_connection() as conn:
@@ -322,7 +339,13 @@ def get_booking_options(
 
             used_counts = {name: 0 for name in DEFAULT_ITEM_INVENTORY}
             if booking_date and start_time and end_time:
-                used_counts = get_used_item_counts(cur, booking_date, start_time, end_time)
+                used_counts = get_used_item_counts(
+                    cur,
+                    booking_date,
+                    start_time,
+                    end_time,
+                    room_id=room_id,
+                )
 
     items_with_stock = []
     for name, total in DEFAULT_ITEM_INVENTORY.items():
@@ -401,6 +424,55 @@ def get_weekly_schedule(
             courses = cur.fetchall()
 
     return {"bookings": bookings, "courses": courses}
+
+
+@router.get("/notifications")
+def get_my_booking_notifications(current_user: dict = Depends(get_current_user)):
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    b.booking_id,
+                    b.booking_date,
+                    TO_CHAR(b.start_time, 'HH24:MI') AS start_time,
+                    TO_CHAR(b.end_time, 'HH24:MI') AS end_time,
+                    b.review_status,
+                    b.review_comment,
+                    b.created_at,
+                    r.room_code,
+                    r.room_name
+                FROM bookings b
+                LEFT JOIN rooms r ON r.room_id = b.room_id
+                WHERE b.user_id = %s
+                  AND b.review_status IN ('approved', 'rejected')
+                ORDER BY b.booking_id DESC
+                LIMIT 30
+                """,
+                (current_user["user_id"],),
+            )
+            rows = cur.fetchall()
+
+    notifications = []
+    for row in rows:
+        is_approved = row["review_status"] == "approved"
+        target_label = (
+            f"{row['room_code']} {row['room_name']}"
+            if row.get("room_code")
+            else "物品借用"
+        )
+        time_label = f"{row['booking_date']} {row['start_time']}~{row['end_time']}"
+        comment = (row.get("review_comment") or "").strip()
+        comment_suffix = f"（備註：{comment}）" if comment else ""
+        notifications.append({
+            "id": row["booking_id"],
+            "review_status": row["review_status"],
+            "title": "借用審核已通過" if is_approved else "借用申請未通過",
+            "message": f"{target_label}（{time_label}）{'已通過審核' if is_approved else '未通過審核'}{comment_suffix}",
+            "created_at": row["created_at"],
+        })
+
+    return {"notifications": notifications}
 
 
 @router.get("/records")
@@ -558,6 +630,7 @@ def create_booking(data: BookingCreate, current_user: dict = Depends(get_current
                     data.booking_date,
                     data.start_time,
                     data.end_time,
+                    room_id=data.room_id,
                 )
                 for raw_item in items:
                     req_name, req_qty = parse_item_qty(raw_item)
@@ -667,6 +740,7 @@ def update_booking_time(
                     data.start_time,
                     data.end_time,
                     exclude_booking_id=booking_id,
+                    room_id=booking["room_id"],
                 )
                 for raw_item in target_items:
                     req_name, req_qty = parse_item_qty(raw_item)

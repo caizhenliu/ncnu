@@ -404,11 +404,31 @@
         .record-meta { font-size: 0.88rem; color: #5D4037; line-height: 1.6; }
 
         .tag {
-            display: inline-block;
-            padding: 3px 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 28px;
+            padding: 4px 10px;
+            border: 1px solid transparent;
             border-radius: 12px;
             font-size: 0.78rem;
             font-weight: bold;
+            line-height: 1.2;
+            box-sizing: border-box;
+        }
+        .record-header .btn-reject {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            line-height: 1.2;
+            box-sizing: border-box;
         }
         .tag-pending { background: #FFF3E0; color: #E65100; }
         .tag-approved { background: #E8F5E9; color: #2E7D32; }
@@ -453,6 +473,16 @@
 
         #calendar { background: #FFF; padding: 8px; border-radius: 10px; }
         .fc .fc-timegrid-slot { height: 42px; }
+        .fc .fc-timegrid-event {
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .fc .fc-timegrid-event .fc-event-main {
+            padding: 3px 4px;
+            font-size: 0.78rem;
+            line-height: 1.28;
+            overflow: hidden;
+        }
         .fc-event.own-course-event,
         .fc-event.booking-event-clickable { cursor: pointer; }
         .course-borrow-modal {
@@ -573,9 +603,9 @@
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/ui-dialog.js?v=20261216-1"></script>
     <script src="/static/forgot-password.js?v=20261213-forgot1"></script>
-    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <script src="/static/module-navigation.js?v=20261218-btn1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge8">
+    <link rel="stylesheet" href="/static/theme.css?v=20261218-btn1">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -832,7 +862,7 @@
             <div class="record-search-bar">
                 <input type="text"
                        id="recordKeywordInput"
-                       placeholder="🔍 搜尋教室、申請人、物品或借用事由..."
+                       placeholder="搜尋教室、申請人、物品或借用事由..."
                        oninput="renderRecords()">
                 <input type="date"
                        id="recordDateInput"
@@ -1256,6 +1286,10 @@
         }
     }
 
+    function isItemOnlyBorrowMode() {
+        return document.querySelector('input[name="borrowMode"]:checked')?.value === 'items';
+    }
+
     function renderBorrowItems(itemsStock) {
         const prevState = new Map();
         document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
@@ -1263,11 +1297,14 @@
             const qty = row.querySelector('.item-qty-input');
             if (cb) prevState.set(cb.value, { checked: cb.checked, qty: qty ? Number(qty.value) : 1 });
         });
+        const isInitialRender = prevState.size === 0;
+        const isRoomBorrow = !isItemOnlyBorrowMode();
 
         document.getElementById('itemsCheckboxGroup').innerHTML = itemsStock.map(item => {
             const isOutOfStock = item.available <= 0;
             const prev = prevState.get(item.name);
-            const isChecked = !isOutOfStock && prev?.checked;
+            const defaultKeyChecked = isInitialRender && isRoomBorrow && item.name === '鑰匙';
+            const isChecked = !isOutOfStock && (prev ? prev.checked : defaultKeyChecked);
             const safeQty = isOutOfStock ? 0 : Math.min(Math.max(1, prev?.qty || 1), item.available);
             const stockColor = isOutOfStock ? '#E53935' : '#7A6A5E';
             const zeroClickAttr = isOutOfStock ? `onclick="handleZeroStockClick(event, '${escapeHtml(item.name)}')"` : '';
@@ -1303,8 +1340,10 @@
         const s = document.getElementById('bStart').value;
         const e = document.getElementById('bEnd').value;
         if (!d || !s || !e || s >= e) return;
+        const roomId = !isItemOnlyBorrowMode() ? document.getElementById('bRoomId').value : '';
+        const roomQuery = roomId ? `&room_id=${encodeURIComponent(roomId)}` : '';
         try {
-            const opt = await api(`/bookings/options?booking_date=${d}&start_time=${s}:00&end_time=${e}:00`);
+            const opt = await api(`/bookings/options?booking_date=${d}&start_time=${s}:00&end_time=${e}:00${roomQuery}`);
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
             }
@@ -1354,9 +1393,16 @@
             document.getElementById('bRoomId').innerHTML = roomOptionsHtml;
             document.getElementById('calRoomSelect').innerHTML = roomOptionsHtml;
 
+            const targetRoomId = new URLSearchParams(window.location.search).get('room');
+            if (targetRoomId && rooms.some(r => String(r.room_id) === targetRoomId)) {
+                document.getElementById('bRoomId').value = targetRoomId;
+                document.getElementById('calRoomSelect').value = targetRoomId;
+            }
+
             if (opt.items_stock) {
                 renderBorrowItems(opt.items_stock);
             }
+            await refreshItemStock();
 
             await loadWeeklyCalendar();
             await loadRecords();
@@ -1369,10 +1415,11 @@
         const val = document.getElementById('bRoomId').value;
         document.getElementById('calRoomSelect').value = val;
         loadWeeklyCalendar();
+        refreshItemStock();
     }
 
     function toggleItemOnlyBorrow() {
-        const isItemOnly = document.querySelector('input[name="borrowMode"]:checked')?.value === 'items';
+        const isItemOnly = isItemOnlyBorrowMode();
         const roomSelect = document.getElementById('bRoomId');
         roomSelect.disabled = isItemOnly;
         roomSelect.required = !isItemOnly;
@@ -1381,11 +1428,24 @@
         if (calendarColumn) {
             calendarColumn.classList.toggle('item-only-calendar', isItemOnly);
         }
+        document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
+            const cb = row.querySelector('input[name="borrowItem"]');
+            const qty = row.querySelector('.item-qty-input');
+            if (cb && cb.value === '鑰匙' && !cb.disabled) {
+                cb.checked = !isItemOnly;
+                if (qty) {
+                    qty.disabled = isItemOnly;
+                    if (!isItemOnly && (!qty.value || Number(qty.value) < 1)) qty.value = 1;
+                }
+            }
+        });
+        refreshItemStock();
     }
 
     function syncRoomAndLoadWeek(val) {
         document.getElementById('bRoomId').value = val;
         loadWeeklyCalendar();
+        refreshItemStock();
     }
 
     function onFormDateChange() {
@@ -1486,6 +1546,7 @@
                 extendedProps: {
                     eventType: 'booking',
                     bookingId: b.booking_id,
+                    roomId: b.room_id,
                     userId: b.user_id,
                     borrowerName: b.borrower_name,
                     borrowerRole: b.borrower_role,
@@ -1511,6 +1572,7 @@
                 slotMinTime: '08:00:00',
                 slotMaxTime: '22:30:00',
                 allDaySlot: false,
+                slotEventOverlap: false,
                 height: 'auto',
                 eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
                 eventDidMount: info => {
@@ -1518,6 +1580,8 @@
                         info.el.title = '點擊申請此課程的借用物品';
                     } else if (info.event.extendedProps.eventType === 'booking') {
                         info.el.title = '點擊檢視借用詳情';
+                    } else if (!info.el.title && info.event.title) {
+                        info.el.title = info.event.title;
                     }
                 },
                 eventClick: info => {
@@ -1607,8 +1671,10 @@
             ? canEditOverride
             : !document.getElementById('editBookingDate').disabled;
 
+        const editRoomId = window.editingBookingRoomId || document.getElementById('calRoomSelect').value || '';
+        const roomQuery = editRoomId ? `&room_id=${encodeURIComponent(editRoomId)}` : '';
         try {
-            const opt = await api(`/bookings/options?booking_date=${d}&start_time=${s}:00&end_time=${e}:00`);
+            const opt = await api(`/bookings/options?booking_date=${d}&start_time=${s}:00&end_time=${e}:00${roomQuery}`);
             if (opt.items_stock) {
                 renderEditBorrowItems(opt.items_stock, canEdit, initialSelectedMap);
             }
@@ -1626,6 +1692,7 @@
     }
 
     async function openBookingDetailModal(props) {
+        window.editingBookingRoomId = props.roomId || null;
         const user = getUser();
         const isAdmin = user?.role === 'admin';
         const isOwner = Number(props.userId) === Number(user?.user_id);
@@ -1941,7 +2008,17 @@
             showNotice(res.message);
             document.getElementById('bPurpose').value = '';
             document.getElementById('customItem').value = '';
-            document.querySelectorAll('input[name="borrowItem"]').forEach(cb => cb.checked = false);
+            const isRoomBorrow = !isItemOnlyBorrowMode();
+            document.querySelectorAll('#itemsCheckboxGroup .item-row').forEach(row => {
+                const cb = row.querySelector('input[name="borrowItem"]');
+                const qty = row.querySelector('.item-qty-input');
+                const shouldDefaultKey = isRoomBorrow && cb && cb.value === '鑰匙' && !cb.disabled;
+                if (cb) cb.checked = shouldDefaultKey;
+                if (qty) {
+                    qty.value = 1;
+                    qty.disabled = !shouldDefaultKey;
+                }
+            });
             await loadWeeklyCalendar();
             await loadRecords();
             await refreshItemStock();
@@ -2061,21 +2138,21 @@
 
         list.innerHTML = filtered.map(r => {
             const typeBadge = r.booking_type === 'course_item'
-                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">🎓 固定課程物品</span>'
+                ? '<span class="tag" style="background:#F3E5F5;color:#7B1FA2;">固定課程物品</span>'
                 : '';
 
             const reviewBadge = r.review_status === 'approved'
-                ? '<span class="tag tag-approved">✔ 已通過</span>'
+                ? '<span class="tag tag-approved">已通過</span>'
                 : r.review_status === 'rejected'
-                ? '<span class="tag tag-rejected">✖ 已退件</span>'
-                : '<span class="tag tag-pending">⏳ 待審核</span>';
+                ? '<span class="tag tag-rejected">已退件</span>'
+                : '<span class="tag tag-pending">待審核</span>';
 
             let pickupBadge = '';
             if (r.review_status === 'approved') {
                 if (r.pickup_status === 'picked_up') {
-                    pickupBadge = `<span class="tag tag-picked">🔑 借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
+                    pickupBadge = `<span class="tag tag-picked">借出中（${escapeHtml(r.picked_up_at)} 領用）</span>`;
                 } else if (r.pickup_status === 'returned') {
-                    pickupBadge = `<span class="tag tag-returned">✅ 已歸還（${escapeHtml(r.returned_at)}）</span>`;
+                    pickupBadge = `<span class="tag tag-returned">已歸還（${escapeHtml(r.returned_at)}）</span>`;
                 } else {
                     pickupBadge = '<span class="tag" style="background:#EEE;color:#555;">尚未領用鑰匙/物品</span>';
                 }
@@ -2083,7 +2160,7 @@
 
             const canDelete = !isAdmin && r.pickup_status !== 'picked_up' && r.pickup_status !== 'returned';
             const deleteBtnHtml = canDelete
-                ? `<button class="btn-reject" style="padding:3px 10px;font-size:0.78rem;border-radius:12px;" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">🗑 取消預約</button>`
+                ? `<button class="btn-reject" onclick="deleteBooking(${r.booking_id}, '${r.booking_type || 'space'}')">取消預約</button>`
                 : '';
 
             const itemsStr = (r.borrowed_items && r.borrowed_items.length)
@@ -2103,13 +2180,13 @@
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">領用管理：</span>
-                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">🔑 註記借出（領用鑰匙/物品）</button>
+                            <button class="btn-pickup" onclick="updatePickup(${r.booking_id}, 'picked_up', '${r.booking_type || 'space'}')">註記借出（領用鑰匙/物品）</button>
                         </div>`;
                 } else if (r.review_status === 'approved' && r.pickup_status === 'picked_up') {
                     adminControls = `
                         <div class="admin-box">
                             <span style="font-size:0.85rem;color:#555;">歸還管理：</span>
-                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">✅ 確認註記歸還</button>
+                            <button class="btn-return" onclick="updatePickup(${r.booking_id}, 'returned', '${r.booking_type || 'space'}')">確認註記歸還</button>
                         </div>`;
                 }
             }
@@ -2118,7 +2195,7 @@
                 <div class="record-card">
                     <div class="record-header">
                         <div class="record-title">
-                            ${r.room_id ? `🏫 ${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '🎒 借物品 ｜ '}📅 ${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
+                            ${r.room_id ? `${escapeHtml(r.room_code)} ${escapeHtml(r.room_name)} ｜ ` : '借物品 ｜ '}${escapeHtml(r.booking_date)} (${escapeHtml(r.start_time)} ~ ${escapeHtml(r.end_time)})
                         </div>
                         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                             ${typeBadge}
@@ -2128,9 +2205,9 @@
                         </div>
                     </div>
                     <div class="record-meta">
-                        <div>👤 申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 📝 事由：${escapeHtml(r.purpose)}</div>
-                        <div>🎒 借用物品：<strong>${itemsStr}</strong></div>
-                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">💬 審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
+                        <div>申請人：<strong>${escapeHtml(r.borrower_name)}</strong> ｜ 事由：${escapeHtml(r.purpose)}</div>
+                        <div>借用物品：<strong>${itemsStr}</strong></div>
+                        ${r.review_comment ? `<div style="color:#C2185B;margin-top:4px;">審核意見：${escapeHtml(r.review_comment)}</div>` : ''}
                     </div>
                     ${adminControls}
                 </div>

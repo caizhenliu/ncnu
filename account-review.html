@@ -204,9 +204,9 @@
     <link rel="stylesheet" href="/static/module-navigation.css?v=20261216-acc1">
     <script src="/static/review-toast.js?v=20261213-notify1"></script>
     <script src="/static/ui-dialog.js?v=20261216-1"></script>
-    <script src="/static/module-navigation.js?v=20261216-lf1" defer></script>
+    <script src="/static/module-navigation.js?v=20261218-btn1" defer></script>
     <!-- 共用主題：海鹽濃咖配色＋動畫 -->
-    <link rel="stylesheet" href="/static/theme.css?v=20261216-merge4">
+    <link rel="stylesheet" href="/static/theme.css?v=20261218-btn1">
     <link rel="stylesheet" href="/static/icons.css?v=20261215-studenthome1">
 </head>
 <body>
@@ -228,7 +228,10 @@
         </section>
 
         <section id="historyPanel" class="card" aria-labelledby="historyTitle">
-            <h2 id="historyTitle"><i class="ic ic-clipboard" aria-hidden="true"></i>審核紀錄與帳號管理</h2>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+                <h2 id="historyTitle" style="margin:0;"><i class="ic ic-clipboard" aria-hidden="true"></i>審核紀錄與帳號管理</h2>
+                <button type="button" class="btn-approve" onclick="openCreateAdminModal()">＋ 新增管理員</button>
+            </div>
             <p id="historyCount" aria-live="polite" style="margin:0 0 8px; color:#76675F;">正在載入帳號紀錄…</p>
             <div class="account-toolbar">
                 <div class="account-filter-group" role="group" aria-label="篩選審核狀態">
@@ -242,6 +245,29 @@
             <div id="historyUsersContainer" aria-live="polite"></div>
         </section>
     </main>
+
+    <div id="createAdminModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeCreateAdminModal()">
+        <section class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="createAdminTitle">
+            <h2 id="createAdminTitle">新增系統管理員</h2>
+            <p class="ui-dialog-summary">建立後將直接開通為系統管理員帳號</p>
+            <form class="reset-pw-form" onsubmit="submitCreateAdmin(event)">
+                <label for="createAdminUsername">管理員帳號</label>
+                <input id="createAdminUsername" type="text" placeholder="請輸入登入帳號" required autocomplete="off">
+                <label for="createAdminFullName" style="margin-top:12px;">姓名</label>
+                <input id="createAdminFullName" type="text" placeholder="請輸入姓名" required>
+                <label for="createAdminEmail" style="margin-top:12px;">Email</label>
+                <input id="createAdminEmail" type="email" placeholder="example@ncnu.edu.tw" required>
+                <label for="createAdminPassword" style="margin-top:12px;">密碼</label>
+                <input id="createAdminPassword" type="password" placeholder="請輸入密碼" required autocomplete="new-password">
+                <label for="createAdminConfirmPassword" style="margin-top:12px;">確認密碼</label>
+                <input id="createAdminConfirmPassword" type="password" placeholder="請再次輸入密碼" required autocomplete="new-password">
+                <div class="ui-dialog-actions">
+                    <button type="button" class="btn-secondary" onclick="closeCreateAdminModal()">取消</button>
+                    <button type="submit" id="createAdminSubmitBtn">建立管理員</button>
+                </div>
+            </form>
+        </section>
+    </div>
 
     <div id="resetPasswordModal" class="ui-dialog-overlay" aria-hidden="true" onclick="if (event.target === this) closeResetPasswordModal()">
         <section class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="resetPwTitle">
@@ -303,6 +329,7 @@
             const date = new Date(value);
             if (Number.isNaN(date.getTime())) return '';
             return date.toLocaleString('zh-TW', {
+                timeZone: 'Asia/Taipei',
                 year: 'numeric',
                 month: '2-digit',
                 day: '2-digit',
@@ -492,6 +519,67 @@
             }
         }
 
+        function openCreateAdminModal() {
+            document.getElementById('createAdminUsername').value = '';
+            document.getElementById('createAdminFullName').value = '';
+            document.getElementById('createAdminEmail').value = '';
+            document.getElementById('createAdminPassword').value = '';
+            document.getElementById('createAdminConfirmPassword').value = '';
+            const modal = document.getElementById('createAdminModal');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.getElementById('createAdminUsername').focus();
+        }
+
+        function closeCreateAdminModal() {
+            const modal = document.getElementById('createAdminModal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        async function submitCreateAdmin(event) {
+            event.preventDefault();
+            const username = document.getElementById('createAdminUsername').value.trim();
+            const fullName = document.getElementById('createAdminFullName').value.trim();
+            const email = document.getElementById('createAdminEmail').value.trim();
+            const password = document.getElementById('createAdminPassword').value.trim();
+            const confirmPassword = document.getElementById('createAdminConfirmPassword').value.trim();
+
+            if (!username || !fullName || !email || !password) {
+                alert('請填寫完整帳號資料');
+                return;
+            }
+            if (password !== confirmPassword) {
+                alert('兩次輸入的密碼不一致');
+                return;
+            }
+
+            const submitBtn = document.getElementById('createAdminSubmitBtn');
+            submitBtn.disabled = true;
+            try {
+                const response = await fetch(`${API_BASE}/auth/admins`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(true),
+                    body: JSON.stringify({
+                        username,
+                        full_name: fullName,
+                        email,
+                        password,
+                        confirm_password: confirmPassword
+                    })
+                });
+                if (!response.ok) throw new Error(await getErrorMessage(response));
+                const res = await response.json();
+                closeCreateAdminModal();
+                await loadAllUsers();
+                alert(res.message || '管理員帳號已建立');
+            } catch (error) {
+                alert(`新增管理員失敗：${error.message}`);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
         function openResetPasswordModal(user) {
             resetPasswordTargetUser = user;
             document.getElementById('resetPwSubtitle').textContent =
@@ -571,8 +659,10 @@
 
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
-                const modal = document.getElementById('resetPasswordModal');
-                if (modal?.classList.contains('is-open')) closeResetPasswordModal();
+                const resetModal = document.getElementById('resetPasswordModal');
+                if (resetModal?.classList.contains('is-open')) closeResetPasswordModal();
+                const createModal = document.getElementById('createAdminModal');
+                if (createModal?.classList.contains('is-open')) closeCreateAdminModal();
             }
         });
 
